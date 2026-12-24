@@ -358,7 +358,10 @@ describe("what health remembers", () => {
 		const bare = { open: stored.open.map(({ seen, ...rest }) => rest), ended: [] };
 		for (const before of [stored, bare]) {
 			const restarted = follow(before).step(60, [unread("server")]);
-			expect(restarted.open.map((occurrence) => occurrence.seen)).toEqual([
+			expect(
+				restarted.open.map((occurrence) => occurrence.seen),
+				"a stored seen keeps its old time"
+			).toEqual([
 				{ weight: "outage", since: iso(60) },
 				{ weight: "outage", since: iso(60) }
 			]);
