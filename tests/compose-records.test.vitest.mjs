@@ -109,7 +109,8 @@ describe("the stored finding", () => {
 			{ recordType: "health-finding", op: "delete", id }
 		];
 		for (const mutation of writes) {
-			for (const command of ["records.apply", "other.write", "other.invoke"]) {
+			// Only `other.client` arrives with an empty `by.module`; a command comes as the host's own module.
+			for (const command of ["records.apply", "other.write", "other.invoke", "other.client"]) {
 				await expect(t.as(ANN).invoke(command, mutation), `${command} ${mutation.op}`).rejects.toMatchObject(denied);
 			}
 		}

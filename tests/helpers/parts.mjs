@@ -27,6 +27,8 @@ const req = createRequire(import.meta.url);
 const packages = path.join(path.dirname(req.resolve("@cldmv/rummage/package.json")), "packages");
 
 export const HEALTH = "@cldmv/digby-ext-health";
+/** One of the app's own packages, so its leaves sit at the root as `roles`; under another name they would be under `ext`. */
+const ROLES = "@cldmv/digby-ext-roles";
 export const JOB = "digby-ext-health.round";
 export const NOW = "2026-12-24T12:00:00.000Z";
 export const MINUTE = 60_000;
@@ -77,22 +79,23 @@ export function writeParts(parts) {
 			leaves[`src/api/${part}/findings.mjs`] =
 				`export function findings() {\n\tconst answer = globalThis.digbyHealthSays?.[${JSON.stringify(part)}] ?? [];\n\tif (answer === "throws") throw new Error("broken");\n\treturn typeof answer === "function" ? answer() : answer;\n}\n`;
 		}
-		const manifest = kind === "closed" ? {} : { callers: { findings: [HEALTH] } };
+		// rummage starts no host on which `callers` names a leaf that isn't there.
+		const manifest = kind === "leaf" ? { callers: { findings: [HEALTH] } } : {};
 		return standIn(dir, `@cldmv/digby-ext-${part}`, part, manifest, leaves);
 	});
 	return { dir, roots };
 }
 
-/** An extension that writes a finding as its own code, and one that sends the command as another extension. */
+/** Another extension that writes a finding: as its own code, by the command, and as the person's own client. */
 export function writeOther(dir) {
 	return standIn(dir, "@cldmv/acme-ext-other", "other", {}, {
-		"src/api/other/other.mjs": `import { self } from ${RUNTIME_IMPORT};\nexport function activate(ctx) {\n\tctx.commands.register("other.write", (m) => self.host.records.apply(m));\n\tctx.commands.register("other.invoke", (m) => ctx.commands.invoke("records.apply", m));\n}\nexport function deactivate() {}\n`
+		"src/api/other/other.mjs": `import { self } from ${RUNTIME_IMPORT};\nexport function activate(ctx) {\n\tctx.commands.register("other.write", (m) => self.host.records.apply(m));\n\tctx.commands.register("other.invoke", (m) => ctx.commands.invoke("records.apply", m));\n\tctx.commands.register("other.client", (m) => self.host.records.client.apply(m));\n}\nexport function deactivate() {}\n`
 	});
 }
 
 /** The app's grant provider: who holds which permission. */
 export function writeRoles(dir) {
-	return standIn(dir, "@cldmv/acme-ext-roles", "roles", { callers: { holds: ["@cldmv/rummage/host"] } }, {
+	return standIn(dir, ROLES, "roles", { callers: { holds: ["@cldmv/rummage/host"] } }, {
 		"src/api/roles/roles.mjs": `import { self } from ${RUNTIME_IMPORT};\nconst GRANTS = ${JSON.stringify(GRANTS)};\nexport const holds = (id) => GRANTS[self.host.caller()?.sub]?.includes(id) ?? false;\nexport function activate() {\n\tself.host.permissions.grant.register("roles.holds");\n}\nexport function deactivate() {}\n`
 	});
 }
@@ -106,7 +109,7 @@ export function compose({ roots, data, roles, others = [], queue = false }) {
 		store: "sqlite",
 		actions: { observe: true, transactions: true, effects: true, ...(queue ? { queue: true } : {}) },
 		...(data ? { storage: { dir: data } } : {}),
-		...(roles ? { callbacks: { "@cldmv/rummage": { "permissions.grant": "@cldmv/acme-ext-roles" } } } : {})
+		...(roles ? { callbacks: { "@cldmv/rummage": { "permissions.grant": ROLES } } } : {})
 	});
 }
 
