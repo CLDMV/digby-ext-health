@@ -165,18 +165,29 @@ describe("health on a host", () => {
 			entered.resolve();
 			return held.promise;
 		});
-		later(10_000);
-		const old = t.scheduler.run(JOB);
-		await entered.promise;
-		const from = performance.now();
-		await t.setEnabled(extension, false);
-		await t.setEnabled(extension, true);
-		expect(t.scheduler.list().filter((name) => name === JOB)).toHaveLength(1);
-		await round();
-		// The reader gives a part 2 s. After that the old round would have nothing new to write, and this row would prove nothing.
-		expect(performance.now() - from, "answered within the reader's limit").toBeLessThan(2000);
-		held.resolve([a, b]);
-		await old;
+		// The reader's limit on a part's answer (2000 ms) does not run out here: an old round that gave up would have
+		// nothing new to write, and this row would prove nothing.
+		const real = globalThis.setTimeout;
+		let limits = 0;
+		const timers = vi.spyOn(globalThis, "setTimeout").mockImplementation((fn, ms, ...args) => {
+			if (ms !== 2000) return real(fn, ms, ...args);
+			limits++;
+			return real(() => {}, 2 ** 30);
+		});
+		try {
+			later(10_000);
+			const old = t.scheduler.run(JOB);
+			await entered.promise;
+			await t.setEnabled(extension, false);
+			await t.setEnabled(extension, true);
+			expect(t.scheduler.list().filter((name) => name === JOB)).toHaveLength(1);
+			await round();
+			held.resolve([a, b]);
+			await old;
+		} finally {
+			timers.mockRestore();
+		}
+		expect(limits, "the reader's limit was held back").toBeGreaterThan(0);
 		await round();
 		expect(rows(t).map((r) => r.data.subject).sort(), "one row per finding").toEqual(["a.example.com", "b.example.com"]);
 		expect((await list()).map((item) => item.id)).toContain(kept);
