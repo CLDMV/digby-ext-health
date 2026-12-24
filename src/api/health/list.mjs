@@ -13,7 +13,7 @@
  *
  */
 
-/* The findings a page shows. */
+/* The findings a page shows. Nothing is announced when an `until` passes, so a page asks `acknowledged` again with its own clock. */
 
 import { self } from "@cldmv/rummage/runtime";
 import { listed } from "../../lib/listed.mjs";

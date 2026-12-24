@@ -71,7 +71,7 @@ describe("listed", () => {
 		expect(byId.a.counts).toBe(true);
 		expect(byId.b, "not stored yet").not.toHaveProperty("rowVersion");
 		expect(byId.b.counts).toBe(false);
-		expect(byId.c.ended, "over in memory, open in the row").toBe(c.ended);
+		expect(byId.c.ended, "over in memory, open in the row").toBe(iso(NOW));
 		expect(byId.c.weight).toBe("none");
 		expect(byId.d.cause).toBe("e");
 		expect(byId.d.seen).toEqual(d.seen);

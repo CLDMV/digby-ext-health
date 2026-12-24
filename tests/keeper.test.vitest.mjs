@@ -311,6 +311,12 @@ describe("keeper", () => {
 		anew.raised = [{ ...problem, id: "deploy-2", raisedAt: iso(START) }];
 		await anew.round();
 		expect(anew.open().map((o) => o.subject), "raised after the closing").toEqual(["deploy-2"]);
+
+		const earlier = row("earlier", "app.deploy", "deploy-3", { ended: iso(START - MINUTE), held: { weight: "none", since: iso(START - MINUTE) }, closed: { at: iso(START - MINUTE), by: null } });
+		const reopened = harness({ rows: [earlier, row("reopened", "app.deploy", "deploy-3")] });
+		await reopened.round();
+		await reopened.round();
+		expect(reopened.open().map((o) => o.id), "opened again after the closing, then restarted").toEqual(["reopened"]);
 	});
 
 	it("row 15: findings of a part that no longer exists are over in the first round", async () => {
