@@ -63,7 +63,8 @@ describe("the stored finding", () => {
 		c.data.register("health-finding", { command: "health.list" });
 		const records = c.data.records("health-finding");
 		const send = async (args) => {
-			records.intent("acknowledge", id, args);
+			// Resolves once the change is in the outbox; only then is an empty outbox the server's answer.
+			await records.intent("acknowledge", id, args);
 			for (let tries = 0; c.outbox().length > 0 && tries < 400; tries++) await new Promise((resolve) => setTimeout(resolve, 20));
 			expect(c.outbox()).toHaveLength(0);
 		};

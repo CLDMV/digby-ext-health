@@ -113,7 +113,7 @@ describe("health on a host", () => {
 		await restart({ roots, data });
 		await round();
 		const after = await bySubject();
-		expect(after["dns.example.com"]?.unchecked).not.toBeNull();
+		expect(after["dns.example.com"]?.unchecked).toBeTruthy();
 		expect(after["dns.example.com"]?.cause, "the cause").toBe(after.clock.id);
 	});
 
@@ -168,14 +168,17 @@ describe("health on a host", () => {
 		later(10_000);
 		const old = t.scheduler.run(JOB);
 		await entered.promise;
+		const from = performance.now();
 		await t.setEnabled(extension, false);
 		await t.setEnabled(extension, true);
 		expect(t.scheduler.list().filter((name) => name === JOB)).toHaveLength(1);
 		await round();
+		// The reader gives a part 2 s. After that the old round would have nothing new to write, and this row would prove nothing.
+		expect(performance.now() - from, "answered within the reader's limit").toBeLessThan(2000);
 		held.resolve([a, b]);
 		await old;
 		await round();
-		expect(rows(t).map((r) => r.data.subject).sort()).toEqual(["a.example.com", "b.example.com"]);
+		expect(rows(t).map((r) => r.data.subject).sort(), "one row per finding").toEqual(["a.example.com", "b.example.com"]);
 		expect((await list()).map((item) => item.id)).toContain(kept);
 	});
 });
