@@ -354,6 +354,15 @@ describe("what health remembers", () => {
 		expect([ids(next.open), next.ended], "stored ones were dropped").toEqual([ids(first.open), []]);
 		expect(held(next)).toEqual(["outage", "outage"]);
 		expect(next.save).toEqual([]);
+
+		const bare = { open: stored.open.map(({ seen, ...rest }) => rest), ended: [] };
+		for (const before of [stored, bare]) {
+			const restarted = follow(before).step(60, [unread("server")]);
+			expect(restarted.open.map((occurrence) => occurrence.seen)).toEqual([
+				{ weight: "outage", since: iso(60) },
+				{ weight: "outage", since: iso(60) }
+			]);
+		}
 	});
 
 	it("row 26a: a stored below is worth nothing after a restart", () => {

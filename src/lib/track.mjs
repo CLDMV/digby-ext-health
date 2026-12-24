@@ -52,9 +52,19 @@ function belowOf(before, weight, at) {
 
 /** `seen` and `below` once the owner says `weight`. `seen.since` moves only when the weight changes. */
 function heard(occurrence, weight, at) {
-	const last = occurrence.seen ?? occurrence.held;
+	const last = occurrence.seen;
 	return { seen: last.weight === weight ? last : { weight, since: at }, below: belowOf(occurrence.below, weight, at) };
 }
+
+/**
+ * A stored occurrence as a restart takes it up. Nothing is known to have been lower, and what was stored of `seen` may
+ * be days old or missing: only its weight counts, from now.
+ */
+const restarted = (stored, at) => ({
+	...stored,
+	seen: { weight: (stored.seen ?? stored.held).weight, since: at },
+	below: belowOf(null, "outage", null)
+});
 
 /** The part whose answer says something about an occurrence: `health.source` is about the part it names. */
 const about = (occurrence) => (occurrence.code === SOURCE ? occurrence.subject : occurrence.part);
@@ -147,7 +157,7 @@ function finished(occurrence, now) {
 /**
  * One round over what was open before.
  * @param {{ open: object[], ended: object[], parts?: object }|null} previous - the last result, or what was stored.
- *   Without `parts` it is a restart, and the stored `below` is worth nothing
+ *   Without `parts` it is a restart, and the stored `below` is worth nothing, nor is `seen.since`
  * @param {object[]} round - one result per part, as the reader and appFindings give them
  * @param {object} context
  * @param {number} context.now - milliseconds
@@ -199,8 +209,7 @@ export function track(previous, round, { now, id, resolved = [] }) {
 	const names = new Set();
 
 	for (const before of previous?.open ?? []) {
-		// After a restart nothing is known to have been lower.
-		const occurrence = restart ? { ...before, below: belowOf(null, "outage", null) } : before;
+		const occurrence = restart ? restarted(before, at) : before;
 		names.add(nameOf(occurrence.code, occurrence.subject));
 		const after = carried(occurrence);
 		(after.held.weight === "none" ? ended : open).push(after);
