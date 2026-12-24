@@ -80,11 +80,15 @@ describe("health on a host", () => {
 		const before = await bySubject();
 		expect(before["d.example.com"].ended).not.toBeNull();
 
-		say("server", names(["a", "c"]));
+		say("server", "throws");
 		await restart({ roots, data });
 		await round();
-		let after = await bySubject();
-		for (const name of ["a", "b", "c"]) expect(after[`${name}.example.com`].id, name).toBe(before[`${name}.example.com`].id);
+		await round(11 * MINUTE);
+		const after = await bySubject();
+		for (const name of ["a", "b", "c"]) expect(after[`${name}.example.com`]?.id, name).toBe(before[`${name}.example.com`].id);
+		expect(after["b.example.com"].ended, "open while its part doesn't answer").toBeNull();
+		say("server", names(["a", "c"]));
+		await round();
 		await round(9 * MINUTE);
 		expect((await bySubject())["b.example.com"].ended, "open for 10 min after the answer").toBeNull();
 		await round(2 * MINUTE);
