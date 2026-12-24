@@ -27,6 +27,6 @@ export async function close(finding) {
 	await self.host.problems.resolve({ id: finding.subject });
 	const closed = { at: new Date().toISOString(), by: self.host.caller()?.sub ?? null };
 	await self.host.records.apply({ recordType: "health-finding", op: "update", id: finding.id, fields: { closed } });
-	const running = keeper();
-	savedBy(self.host.actions.afterCommit)(() => running.close(finding.subject, closed.at));
+	// With no keeper running, the next start reads `closed` from the row.
+	savedBy(self.host.actions.afterCommit)(() => keeper()?.close(finding.subject, closed.at));
 }

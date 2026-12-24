@@ -26,7 +26,8 @@ import { ANN, compose, DAY, finding, JOB, MINUTE, NOW, person, rows, say, silenc
 let t = null;
 
 beforeEach(() => {
-	vi.useFakeTimers({ toFake: ["Date"] });
+	// Without real intervals the job runs only when a test runs it.
+	vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
 	vi.setSystemTime(new Date(NOW));
 	silence();
 	_resetAdminRaise();
@@ -62,15 +63,15 @@ describe("the stored finding", () => {
 		const c = await t.data({ identity: ANN, namespace: "digby.health" });
 		c.data.register("health-finding", { command: "health.list" });
 		const records = c.data.records("health-finding");
-		const send = async (args) => {
-			// Resolves once the change is in the outbox; only then is an empty outbox the server's answer.
-			await records.intent("acknowledge", id, args);
-			for (let tries = 0; c.outbox().length > 0 && tries < 400; tries++) await new Promise((resolve) => setTimeout(resolve, 20));
-			expect(c.outbox()).toHaveLength(0);
-		};
+		// What the server made of the change, as the device is told.
+		const answered = Promise.withResolvers();
+		c.actions.on(({ kind, entry }) => {
+			if (kind === "action" && entry.state !== "queued") answered.resolve(entry.state);
+		});
 		const until = (days) => new Date(Date.parse(NOW) + days * DAY).toISOString();
 
-		await send({ reason: "known", until: until(2) });
+		await records.intent("acknowledge", id, { reason: "known", until: until(2) });
+		expect(await answered.promise).toBe("committed");
 		expect(stored(id).data.acknowledged).toEqual({ reason: "known", until: until(2), by: "p_ada", weight: "risk" });
 		// Worse now, so the round writes the record; the acknowledgement stays and no longer counts.
 		say("server", [finding("server.listener", "dns.example.com", { weight: "outage" })]);

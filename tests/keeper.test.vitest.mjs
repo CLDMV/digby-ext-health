@@ -134,10 +134,12 @@ describe("keeper", () => {
 		expect(h.writes).toEqual([]);
 		expect(h.keeper.now()).toBeNull();
 		expect(h.logs, "logged once").toHaveLength(1);
+		expect(h.keeper.checks().failing, "and shown").toEqual(["load"]);
 		h.failAll = false;
 		await h.round();
 		expect(h.open().map((o) => o.id)).toEqual(["kept"]);
 		expect(h.writes).toEqual([]);
+		expect(h.keeper.checks().failing).toEqual([]);
 	});
 
 	it("row 8: of one that opens, one that changes, one that ends and one that stays, exactly three are written", async () => {
@@ -317,6 +319,25 @@ describe("keeper", () => {
 		await reopened.round();
 		await reopened.round();
 		expect(reopened.open().map((o) => o.id), "opened again after the closing, then restarted").toEqual(["reopened"]);
+
+		// Closed, and the server stopped before the end was stored. This start raises the same id again.
+		const overtaken = harness({ rows: [row("unfinished", "app.deploy", "deploy-4", { closed: { at: iso(START - MINUTE), by: null } })] });
+		overtaken.raised = [{ ...problem, id: "deploy-4", raisedAt: iso(START) }];
+		await overtaken.round();
+		const newer = overtaken.open().map((o) => o.id);
+		expect(newer, "one new finding").toHaveLength(1);
+		expect(newer).not.toContain("unfinished");
+		expect(overtaken.db.get("unfinished").ended, "the closed one ended when it was closed").toBe(iso(START - MINUTE));
+		const next = harness({ shared: overtaken });
+		next.raised = [];
+		await next.rounds(2);
+		expect(next.open().map((o) => o.id), "the old closing doesn't end the newer one").toEqual(newer);
+
+		const during = harness({ rows: [row("during", "app.deploy", "deploy-5")] });
+		const loading = during.keeper.round();
+		during.keeper.close("deploy-5", iso(START));
+		await loading;
+		expect(during.open(), "closed while the rows were being read").toEqual([]);
 	});
 
 	it("row 15: findings of a part that no longer exists are over in the first round", async () => {

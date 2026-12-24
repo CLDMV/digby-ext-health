@@ -22,7 +22,8 @@ import { ANN, compose, finding, JOB, MINUTE, NOW, person, rows, say, silence, wr
 let t = null;
 
 beforeEach(() => {
-	vi.useFakeTimers({ toFake: ["Date"] });
+	// Without real intervals the job runs only when a test runs it.
+	vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
 	vi.setSystemTime(new Date(NOW));
 	silence();
 });
@@ -149,6 +150,28 @@ describe("health on a host", () => {
 		await expect(checks()).resolves.toMatchObject({ id: "health" });
 		await expect(t.as(ANN).invoke("health.run")).resolves.toMatchObject({ id: "health" });
 		await expect(acknowledge(ANN)).resolves.toMatchObject({ status: "applied" });
+	});
+
+	it("row 29: how the check stands, and a change that isn't written, are announced on the host", async () => {
+		const { roots } = writeParts({ server: "leaf" });
+		const answer = (n) => say("server", [finding("server.listener", "dns.example.com", { values: { n } })]);
+		const told = (type, from) =>
+			t.hostEvents
+				.slice(from)
+				.filter((sent) => sent.payload?.event === "data:changed" && sent.payload.payload?.type === type)
+				.map((sent) => sent.payload.payload.ids);
+		answer(1);
+		t = await compose({ roots });
+		await round();
+		await t.actions.idle();
+		expect(told("health", 0), "the checks").toEqual([["health"]]);
+		const [{ id, rowVersion }] = await list();
+		const from = t.hostEvents.length;
+		answer(2);
+		await round();
+		await t.actions.idle();
+		expect(told("health-finding", from), "the finding").toEqual([[id]]);
+		expect((await list())[0], "without a write").toMatchObject({ id, rowVersion, values: { n: 2 } });
 	});
 
 	it("row 28: switched off during a round and on again, the old round writes nothing", async () => {

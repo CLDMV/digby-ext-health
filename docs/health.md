@@ -34,7 +34,7 @@ What `context.extensions.get("health")` returns. Document each method.
 | id | what it does | who may |
 |---|---|---|
 | `health.list` | the findings: what is open, and what ended in the last 7 days (`days`, at most 90), filtered by `codes` or `ids` | `digby.health.view` |
-| `health.checks` | when the last round ended, how each part stands, and how many stored findings can't be read | `digby.health.view` |
+| `health.checks` | when the last round ended, how each part stands, how many stored findings can't be read, and what health itself can't do at the moment, such as saving (`failing`) | `digby.health.view` |
 | `health.run` | runs a round now and answers like `health.checks` | `digby.health.view` |
 
 A finding also takes two actions, through `records.apply` with `op: "intent"`: `acknowledge` (`reason`, `until`) and `close`.

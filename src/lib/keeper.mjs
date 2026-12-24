@@ -100,6 +100,8 @@ export function createKeeper({ reader, reports, store, announce, saved, id, now,
 	function load(rows) {
 		const open = [];
 		const ended = [];
+		/** When each deployment problem was last closed, as stored. */
+		const closings = new Map();
 		unreadable = 0;
 		for (const row of rows) {
 			const read = fromRow(row);
@@ -107,13 +109,23 @@ export function createKeeper({ reader, reports, store, announce, saved, id, now,
 				unreadable++;
 				continue;
 			}
-			(read.occurrence.ended === null ? open : ended).push(read.occurrence);
-			const { code, subject } = read.occurrence;
-			if (code === DEPLOY && read.closed && !(resolved.get(subject) > Date.parse(read.closed.at))) close(subject, read.closed.at);
+			let { occurrence } = read;
+			const { code, subject } = occurrence;
+			const closedAt = code === DEPLOY ? readDate(read.closed?.at) : null;
+			if (closedAt !== null) {
+				if (!(closings.get(subject) > closedAt)) closings.set(subject, closedAt);
+				// Closed, but its end wasn't stored any more: it ends as of the closing. What rummage raises now is another one.
+				if (occurrence.ended === null) {
+					[occurrence] = track({ open: [occurrence], ended: [] }, [], { now: closedAt, id, resolved: [subject] }).ended;
+					pending.set(occurrence.id, occurrence);
+				}
+			}
+			(occurrence.ended === null ? open : ended).push(occurrence);
 		}
-		// An open one that nobody closed was opened after the closing: a new report under the same id.
-		const closedRows = new Set(rows.filter((row) => row.closed).map((row) => row.id));
-		for (const { id: rowId, code, subject } of open) if (code === DEPLOY && !closedRows.has(rowId)) resolved.delete(subject);
+		// One that is still open was opened after the closing: a new report under the same id.
+		for (const { code, subject } of open) if (code === DEPLOY) closings.delete(subject);
+		// One closed while the rows were being read is newer than what they say.
+		for (const [subject, at] of closings) if (!resolved.has(subject)) resolved.set(subject, at);
 		return { open, ended };
 	}
 
@@ -267,10 +279,10 @@ export function createKeeper({ reader, reports, store, announce, saved, id, now,
 			const waiting = [...pending.values()].filter((occurrence) => occurrence.ended !== null && !known.has(occurrence.id));
 			return { open: memory.open, ended: [...memory.ended, ...waiting] };
 		},
-		/** How the check itself stands. */
+		/** How the check itself stands. `failing` names what failed and hasn't worked since. */
 		checks() {
 			const done = finished !== null;
-			return { id: "health", finished: done ? new Date(finished).toISOString() : null, unreadable, parts: done ? partsNow() : [] };
+			return { id: "health", finished: done ? new Date(finished).toISOString() : null, unreadable, failing: [...broken], parts: done ? partsNow() : [] };
 		},
 		close,
 		/** A round that is still running writes and announces nothing any more. */
