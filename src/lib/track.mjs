@@ -72,7 +72,7 @@ const restarted = (stored, at) => ({
 });
 
 /** The part whose answer says something about an occurrence: `health.source` is about the part it names. */
-const about = (occurrence) => (occurrence.code === SOURCE ? occurrence.subject : occurrence.part);
+export const about = (occurrence) => (occurrence.code === SOURCE ? occurrence.subject : occurrence.part);
 
 function partState(previous, result, now) {
 	const { state, why, bad } = result;

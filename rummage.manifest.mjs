@@ -41,5 +41,11 @@
 
 export default {
 	protocol: { version: "1.0" },
-	i18n: { prefix: "health" }
+	i18n: { prefix: "health" },
+	records: { "health-finding": { scope: "org", title: "{code}", drive: false, history: { keep: 1 } } },
+	state: { health: { scope: "org", read: "health.checks" } },
+	permissions: {
+		"digby.health.view": { label: "See what needs attention" },
+		"digby.health.acknowledge": { label: "Acknowledge what needs attention" }
+	}
 };

@@ -13,7 +13,7 @@
 
 ## What it does
 
-TODO: describe the user-facing behaviour and where it shows up in the shell.
+Health asks every part of Digby what is wrong, every 10 seconds, and keeps what it is told. A caller who may see it gets the list of findings, how the check itself stands (which parts could be read), and can start a round at once. A finding can be acknowledged, and a deployment problem can be closed. There is no page yet, and nothing is sent to anyone.
 
 ## The sectional layout
 
@@ -31,7 +31,25 @@ What `context.extensions.get("health")` returns. Document each method.
 
 ## Commands
 
-`manifest.contributes.commands` — list each id + what it does.
+| id | what it does | who may |
+|---|---|---|
+| `health.list` | the findings: what is open, and what ended in the last 7 days (`days`, at most 90), filtered by `codes` or `ids` | `digby.health.view` |
+| `health.checks` | when the last round ended, how each part stands, and how many stored findings can't be read | `digby.health.view` |
+| `health.run` | runs a round now and answers like `health.checks` | `digby.health.view` |
+
+A finding also takes two actions, through `records.apply` with `op: "intent"`: `acknowledge` (`reason`, `until`) and `close`.
+
+## What is stored
+
+**What is kept.** One record for every occurrence: what kind of fault it is, which thing it is about, how serious it counts and since when, when it ended, the reason and values the part gave, and what people did with it. A restart goes on where it was: what was open stays the same occurrence.
+
+**After 90 days.** What ended more than 90 days ago is removed. Before that, its subject, reason, values, link and the notes of people are emptied, because rummage keeps an older version of a removed record. The kind of fault and its times stay in the database.
+
+**Acknowledge** says "I know about this" with a reason, until a date at most 30 days ahead. It stops counting when that date passes or the finding becomes worse. Saying `until: null` takes it back. It needs `digby.health.view` and `digby.health.acknowledge`.
+
+**Close** is for a deployment problem only, which doesn't end by itself. Only an administrator can do it, and an AI connection can't. The next round ends it, and it opens again only if it is raised anew.
+
+**What health can't notice.** If health itself stops altogether, nothing inside Digby says so. That is noticed only from outside.
 
 ## Contributes
 

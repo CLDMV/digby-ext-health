@@ -1,0 +1,36 @@
+/**
+ *
+ *	@Project: @cldmv/digby-ext-health
+ *	@Filename: src/api/records/health-finding/intents/acknowledge.mjs
+ *	@Date: 2026-12-24T02:11:34-08:00 (1798107094)
+ *	@Author: Nate Corcoran <CLDMV>
+ *	@Email: <Shinrai@users.noreply.github.com>
+ *	-----
+ *	@Last modified by: Nate Corcoran <CLDMV> (Shinrai@users.noreply.github.com)
+ *	@Last modified time: 2026-12-24T02:11:34-08:00 (1798107094)
+ *	-----
+ *	@Copyright: Copyright (c) 2013-2026 Catalyzed Motivation Inc. All rights reserved.
+ *
+ */
+
+/* A person says they know about a finding, until a date. */
+
+import { self } from "@cldmv/rummage/runtime";
+import { acknowledgement } from "../../../../lib/acknowledged.mjs";
+
+const WHERE = "health-finding.acknowledge";
+
+/**
+ * @param {object} finding - the stored record
+ * @param {{ reason?: string, until?: string|null }} args - `until: null` takes it back
+ */
+export async function acknowledge(finding, args) {
+	// Both rights: rummage answers an intent with the whole record.
+	await self.host.permissions.require("digby.health.view", WHERE);
+	await self.host.permissions.require("digby.health.acknowledge", WHERE);
+	if (finding.ended !== null) throw self.host.errors.answer("invalid-transition", "this finding is over");
+	const by = self.host.caller()?.sub ?? null;
+	const made = acknowledgement(args, { now: Date.now(), weight: finding.held.weight, by });
+	if (made?.refused) throw self.host.errors.answer("invalid-field", `this '${made.refused}' can't be used`, { field: made.refused });
+	await self.host.records.apply({ recordType: "health-finding", op: "update", id: finding.id, fields: { acknowledged: made } });
+}

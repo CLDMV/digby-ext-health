@@ -15,23 +15,33 @@
 
 /*
  * @cldmv/digby-ext-health — the NODE half's root leaf. The ext-host mounts this package's
- * src/api tree at ext.<app>.health (filename-matches-folder flatten:
- * this file's exports land on the mount root). Sibling leaves reach each other
- * through slothlet's `self` — never by raw import (a raw import is a SECOND
- * module instance outside composition).
- *
- * Storage: this scaffold wires the storage tiers. If you don't need
- * persistence, delete sql/ and the setupSettings call below — the
- * extension still works without them.
+ * src/api tree at ext.<app>.health. Here is only the wiring: the keeper gets what it needs, and
+ * one job runs its rounds. Every host leaf the job needs is taken here, because `self` isn't
+ * there in a stored function.
  */
 
+import { self } from "@cldmv/rummage/runtime";
 import { setupSettings } from "@cldmv/rummage/storage";
+import { UUID } from "@cldmv/rummage/uuid";
 import { settings as _settingsSchema } from "../../../sql/settings.mjs";
-// Uncomment when you have tables to query:
-// import { eq } from "@cldmv/rummage/storage";
-// import { someTable } from "../../../sql/schema.mjs";
+import { createKeeper } from "../../lib/keeper.mjs";
+import { PARTS } from "../../lib/parts.mjs";
+import { createReader } from "../../lib/read.mjs";
+import { createReports } from "../../lib/reports.mjs";
+import { JOB, keeper, savedBy, setKeeper } from "../../lib/state.mjs";
 
 export const name = "health";
+
+const EVERY = 10_000;
+const TYPE = "health-finding";
+
+let job = null;
+
+function after(ms) {
+	let timer;
+	const done = new Promise((resolve) => (timer = setTimeout(resolve, ms)));
+	return { done, cancel: () => clearTimeout(timer) };
+}
 
 export function activate(context) {
 	// Wire this extension's settings declaration to its storage scope so the
@@ -40,16 +50,42 @@ export function activate(context) {
 	// cross-extension call into our settings leaves.
 	setupSettings({ settings: _settingsSchema, scope: context.storage, extId: context.extId });
 
-	// Reading own settings (fast — the storage tier directly, no access check for self):
-	// const theme = await context.storage.settings.get("theme");
-	// Reading own custom tables:
-	// const rows = await context.storage.db.select().from(someTable).all();
+	const { call } = self.host.callback;
+	const { query, get, apply } = self.host.records;
+	const { raised } = self.host.problems;
+	const { degraded, afterCommit } = self.host.actions;
+	const { changed: stateChanged } = self.host.state;
+	const { changed: dataChanged } = self.host.data;
 
-	// Register node-side commands here (the renderer reaches them via
-	// context.ext.invoke("health.<cmd>", …)). Track disposables on context.
-	// context.commands.register("health.hello", () => ({ ok: true }));
+	const running = createKeeper({
+		// Which extensions aren't in the app isn't known yet, so `installed` never says.
+		reader: createReader({ parts: PARTS, call: (owner, path) => call(owner, path), after, installed: () => undefined }),
+		reports: createReports({ raised: () => raised(), degraded: () => degraded() }),
+		store: {
+			all: () => query(TYPE),
+			get: (id) => get(TYPE, id),
+			write: (items) => apply({ recordType: TYPE, op: "batch", items })
+		},
+		announce: {
+			checks: () => stateChanged("health", { ids: ["health"] }),
+			findings: (ids) => dataChanged(TYPE, { ids })
+		},
+		saved: savedBy(afterCommit),
+		id: () => UUID.TB().toString(),
+		now: () => Date.now(),
+		log: (line) => console.warn(line)
+	});
+	setKeeper(running);
+	job = self.host.scheduler.every(EVERY, () => running.round(), { name: JOB });
+
+	context.commands.register("health.list", self.health.list);
+	context.commands.register("health.checks", self.health.checks);
+	context.commands.register("health.run", self.health.run);
 }
 
 export function deactivate() {
-	// Tear down anything not auto-disposed.
+	job?.cancel();
+	job = null;
+	keeper()?.stop();
+	setKeeper(null);
 }
