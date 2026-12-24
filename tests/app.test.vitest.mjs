@@ -68,6 +68,6 @@ describe("what rummage reports about itself", () => {
 		}
 		expect(appFindings({ ...reports(), raised: null }).why).toBe("shape");
 		const nameless = appFindings({ raised: [null, { kind: "x" }], degraded: null, failed: [] });
-		expect([nameless.bad, nameless.unnamed, nameless.findings]).toEqual([2, true, []]);
+		expect([nameless.bad, nameless.unnamed, nameless.findings]).toEqual([2, false, []]);
 	});
 });

@@ -19,8 +19,9 @@
 
 import { readDate } from "./entry.mjs";
 import { partOwnedBy } from "./parts.mjs";
+import { partResult } from "./read.mjs";
 
-const unread = (why) => ({ part: "app", state: "failed", findings: [], bad: 0, unnamed: false, why, broken: [] });
+const unread = (why) => partResult("app", "failed", { why });
 
 const dateOf = (text) => (readDate(text) === null ? null : text);
 
@@ -59,7 +60,8 @@ export function appFindings({ raised, degraded, failed }) {
 			subjects.add(subject);
 			findings.push({ code: "app.degraded", subject, weight: part?.always ? "outage" : "risk", since: null });
 		}
-		return { part: "app", state: "read", findings, bad, unnamed: bad > 0, why: null, broken: [] };
+		// Never unnamed: a raised problem without an id could only have been `app.deploy`, which never ends by being missing.
+		return partResult("app", "read", { findings, bad });
 	} catch {
 		return unread("shape");
 	}

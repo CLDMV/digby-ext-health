@@ -21,14 +21,15 @@
  * lower for the whole quiet time. `below` says, for each step, since when `seen` has been lower than it.
  */
 
-import { nameOf, notAfter, rank, readDate } from "./entry.mjs";
+import { nameOf, notAfter, rank, readDate, WEIGHTS } from "./entry.mjs";
 
 const MINUTE = 60_000;
 const QUIET = 10 * MINUTE;
 const QUIET_LONG = 6 * 60 * MINUTE;
 const DAY = 24 * 60 * MINUTE;
 const SOURCE_AFTER = 10 * MINUTE;
-const STEPS = ["outage", "risk", "note"];
+/** The weights `held` can stand at, highest first. */
+const STEPS = WEIGHTS.slice(1).reverse();
 const SOURCE = "health.source";
 const DEPLOY = "app.deploy";
 
@@ -45,6 +46,13 @@ const byName = (a, b) => {
 	if (left !== right) return left < right ? -1 : 1;
 	return a.ended < b.ended ? -1 : a.ended > b.ended ? 1 : 0;
 };
+
+/** For each step, since when `seen` has been lower than it: what `before` says, else `at`, and null where it isn't. */
+function belowOf(before, weight, at) {
+	const below = {};
+	for (const step of STEPS) below[step] = rank(weight) < rank(step) ? (before?.[step] ?? at) : null;
+	return below;
+}
 
 /** The part whose answer says something about an occurrence: `health.source` is about the part it names. */
 const about = (occurrence) => (occurrence.code === SOURCE ? occurrence.subject : occurrence.part);
@@ -66,8 +74,6 @@ const sinceOf = (found, now) => {
 
 function opened(part, found, falls, now, id) {
 	const at = iso(now);
-	const below = {};
-	for (const step of STEPS) below[step] = rank(found.weight) < rank(step) ? at : null;
 	return {
 		id: id(),
 		part,
@@ -75,7 +81,7 @@ function opened(part, found, falls, now, id) {
 		subject: found.subject,
 		seen: { weight: found.weight, since: at },
 		held: { weight: found.weight, since: at },
-		below,
+		below: belowOf(null, found.weight, at),
 		since: iso(sinceOf(found, now) ?? now),
 		ended: null,
 		falls,
@@ -92,8 +98,7 @@ function moved(occurrence, found, now) {
 	const weight = found?.weight ?? "none";
 	const last = occurrence.seen ?? occurrence.held;
 	const seen = last.weight === weight ? last : { weight, since: at };
-	const below = {};
-	for (const step of STEPS) below[step] = rank(weight) < rank(step) ? (occurrence.below?.[step] ?? at) : null;
+	const below = belowOf(occurrence.below, weight, at);
 	let falls = lastDay(occurrence.falls ?? [], now);
 	let held = occurrence.held;
 	if (rank(weight) > rank(held.weight)) held = { weight, since: at };
@@ -128,8 +133,7 @@ function moved(occurrence, found, now) {
 function finished(occurrence, now) {
 	const at = iso(now);
 	const last = occurrence.seen ?? occurrence.held;
-	const below = {};
-	for (const step of STEPS) below[step] = occurrence.below?.[step] ?? at;
+	const below = belowOf(occurrence.below, "none", at);
 	return {
 		...occurrence,
 		seen: last.weight === "none" ? last : { weight: "none", since: at },
@@ -184,10 +188,11 @@ export function track(previous, round, { now, id, resolved = [] }) {
 			return result.state === "read" ? moved(occurrence, null, now) : kept;
 		}
 		if (result.state !== "read") return { ...kept, unchecked: occurrence.unchecked ?? at };
-		const hit = reported.get(nameOf(occurrence.code, occurrence.subject));
+		const name = nameOf(occurrence.code, occurrence.subject);
+		const hit = reported.get(name);
 		if (hit) return moved(occurrence, hit.found, now);
 		if (occurrence.code === DEPLOY) return { ...kept, unchecked: null };
-		const broken = result.broken.some((bad) => bad.code === occurrence.code && bad.subject === occurrence.subject);
+		const broken = result.broken.some((bad) => nameOf(bad.code, bad.subject) === name);
 		if (broken || result.unnamed) return { ...kept, unchecked: null };
 		return moved(occurrence, null, now);
 	}
@@ -198,7 +203,8 @@ export function track(previous, round, { now, id, resolved = [] }) {
 	const names = new Set();
 
 	for (const before of previous?.open ?? []) {
-		const occurrence = restart ? { ...before, below: { outage: null, risk: null, note: null } } : before;
+		// After a restart nothing is known to have been lower.
+		const occurrence = restart ? { ...before, below: belowOf(null, "outage", null) } : before;
 		names.add(nameOf(occurrence.code, occurrence.subject));
 		const after = carried(occurrence);
 		(after.held.weight === "none" ? ended : open).push(after);
@@ -211,13 +217,11 @@ export function track(previous, round, { now, id, resolved = [] }) {
 		if (falls.length > 0 || span(occurrence.ended, now) < DAY) old.push({ ...occurrence, falls });
 	}
 
-	/** A new occurrence takes over the falls of the last one with the same code and subject. */
+	/** A new occurrence takes over the falls of those before it with the same code and subject. */
 	const fallsBefore = (name) => {
-		let latest = null;
-		for (const occurrence of old) {
-			if (nameOf(occurrence.code, occurrence.subject) === name && (latest === null || occurrence.ended > latest.ended)) latest = occurrence;
-		}
-		return latest ? [...latest.falls] : [];
+		const same = old.filter((occurrence) => nameOf(occurrence.code, occurrence.subject) === name);
+		// All of them: after a clock was put back the latest `ended` isn't the newest occurrence.
+		return [...new Set(same.flatMap((occurrence) => occurrence.falls))].sort();
 	};
 
 	const add = (part, found) => {

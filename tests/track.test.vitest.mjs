@@ -90,9 +90,10 @@ describe("what health remembers", () => {
 			seen.add(last.open[0].id);
 		}
 		expect(seen.size).toBe(1);
+		// The last round of the day, at minute 1439, is already a gap.
 		run.step(24 * 60, server());
-		expect(run.step(24 * 60 + 9, server()).open.length, "10 minutes at the end").toBe(1);
-		expect(run.step(24 * 60 + 10, server()).open).toEqual([]);
+		expect(run.step(24 * 60 + 8, server()).open.length, "10 minutes at the end").toBe(1);
+		expect(run.step(24 * 60 + 9, server()).open).toEqual([]);
 	});
 
 	it("row 13: what counts goes up at once and down only after the quiet time", () => {
@@ -290,6 +291,18 @@ describe("what health remembers", () => {
 		forward.step(0, server(finding()));
 		forward.step(1, server());
 		expect(forward.step(61, server()).open).toEqual([]);
+
+		// The clock goes back between two occurrences: the next one still takes over every fall.
+		const again = follow();
+		again.step(700, server(finding()));
+		again.step(710, server());
+		again.step(720, server());
+		again.step(660, server(finding()));
+		again.step(661, server());
+		again.step(671, server());
+		again.step(672, server(finding()));
+		again.step(673, server());
+		expect(again.step(690, server()).open.length, "both falls are taken over").toBe(1);
 	});
 
 	it("row 24: save names only what opened, changed what counts or ended", () => {

@@ -23,8 +23,19 @@ import { entry, nameOf } from "./entry.mjs";
 const WAIT = 2000;
 const ENTRIES = 500;
 
+/** What a round says about one part: the one shape, for the asked parts and for `app`. */
+export const partResult = (part, state, { findings = [], bad = 0, unnamed = false, why = null, broken = [] } = {}) => ({
+	part,
+	state,
+	findings,
+	bad,
+	unnamed,
+	why,
+	broken
+});
+
 /** The result of a part of which no list was read. */
-const unread = (part, state, why = null) => ({ part: part.name, state, findings: [], bad: 0, unnamed: false, why, broken: [] });
+const unread = (part, state, why = null) => partResult(part.name, state, { why });
 
 /** Whether an error says there is no leaf at the path. */
 function noLeaf(error) {
@@ -103,7 +114,7 @@ export function createReader({ parts, call, after, installed }) {
 			bad += length - count;
 			unnamed = true;
 		}
-		return { part: part.name, state: "read", findings, bad, unnamed, why: null, broken };
+		return partResult(part.name, "read", { findings, bad, unnamed, broken });
 	}
 
 	const judge = (part, outcome, now) => ("error" in outcome ? refused(part, outcome.error) : listed(part, outcome.value, now));
