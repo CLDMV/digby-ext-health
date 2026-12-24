@@ -167,10 +167,7 @@ export function track(previous, round, { now, id, resolved = [] }) {
 	for (const result of round) {
 		parts[result.part] = partState(previous?.parts?.[result.part], result, now);
 		if (result.state !== "read") continue;
-		for (const found of result.findings) {
-			const name = nameOf(found.code, found.subject);
-			if (!reported.has(name)) reported.set(name, { part: result.part, found });
-		}
+		for (const found of result.findings) reported.set(nameOf(found.code, found.subject), { part: result.part, found });
 	}
 
 	const closes = (finding) => finding.code === DEPLOY && closed.has(finding.subject);

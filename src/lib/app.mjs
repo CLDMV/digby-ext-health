@@ -19,7 +19,7 @@
 
 import { readDate } from "./entry.mjs";
 import { partOwnedBy } from "./parts.mjs";
-import { partResult } from "./read.mjs";
+import { firstOfEach, partResult } from "./read.mjs";
 
 const unread = (why) => partResult("app", "failed", { why });
 
@@ -50,18 +50,15 @@ export function appFindings({ raised, degraded, failed }) {
 			const values = { reasons: Array.isArray(degraded.reasons) ? [...degraded.reasons] : [] };
 			findings.push({ code: "app.degraded", subject: "actions", weight: "risk", since: dateOf(degraded.since), values });
 		}
-		const subjects = new Set();
 		for (const failure of failed) {
 			// A start-up that failed as a whole names no package.
 			const owner = typeof failure?.id === "string" && failure.id !== "" ? failure.id : "extensions";
 			const part = partOwnedBy(owner);
 			const subject = part ? part.name : owner;
-			if (subjects.has(subject)) continue;
-			subjects.add(subject);
 			findings.push({ code: "app.degraded", subject, weight: part?.always ? "outage" : "risk", since: null });
 		}
 		// Never unnamed: a raised problem without an id could only have been `app.deploy`, which never ends by being missing.
-		return partResult("app", "read", { findings, bad });
+		return partResult("app", "read", { findings: firstOfEach(findings), bad });
 	} catch {
 		return unread("shape");
 	}

@@ -56,6 +56,10 @@ describe("what rummage reports about itself", () => {
 				{ code: "app.degraded", subject: "@example/other", weight: "risk", since: null }
 			]
 		});
+		const twice = reports().raised;
+		expect(appFindings({ raised: [...twice, { ...twice[0], reason: "again" }], degraded: null, failed: [] }).findings, "the first of two counts").toEqual([
+			part.findings[0]
+		]);
 		for (const name of ["server", "resolver", "zones", "views"]) {
 			expect(appFindings({ raised: [], degraded: null, failed: [{ id: `@cldmv/digby-ext-${name}`, kind: "load" }] }).findings[0].weight).toBe("outage");
 		}

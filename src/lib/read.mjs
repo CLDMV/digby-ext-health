@@ -34,6 +34,16 @@ export const partResult = (part, state, { findings = [], bad = 0, unnamed = fals
 	broken
 });
 
+/** Of two findings with the same code and subject the first one counts. */
+export function firstOfEach(findings) {
+	const first = new Map();
+	for (const found of findings) {
+		const name = nameOf(found.code, found.subject);
+		if (!first.has(name)) first.set(name, found);
+	}
+	return [...first.values()];
+}
+
 /** The result of a part of which no list was read. */
 const unread = (part, state, why = null) => partResult(part.name, state, { why });
 
@@ -84,9 +94,8 @@ export function createReader({ parts, call, after, installed }) {
 		} catch {
 			return unread(part, "failed", "shape");
 		}
-		const findings = [];
+		const usable = [];
 		const broken = [];
-		const names = new Set();
 		let bad = 0;
 		let unnamed = false;
 		const count = Math.min(length, ENTRIES);
@@ -103,13 +112,10 @@ export function createReader({ parts, call, after, installed }) {
 				else broken.push({ code: item.code, subject: item.subject });
 				continue;
 			}
-			const name = nameOf(item.entry.code, item.entry.subject);
-			if (names.has(name)) bad++;
-			else {
-				names.add(name);
-				findings.push(item.entry);
-			}
+			usable.push(item.entry);
 		}
+		const findings = firstOfEach(usable);
+		bad += usable.length - findings.length;
 		if (length > count) {
 			bad += length - count;
 			unnamed = true;
