@@ -22,6 +22,7 @@
  */
 
 import { byName, nameOf, notAfter, rank, readDate, WEIGHTS } from "./entry.mjs";
+import { partOf } from "./parts.mjs";
 
 const MINUTE = 60_000;
 const QUIET = 10 * MINUTE;
@@ -50,6 +51,9 @@ function belowOf(before, weight, at) {
 	return below;
 }
 
+/** `seen` isn't known to be lower than any step. */
+const NOT_LOWER = Object.freeze(belowOf(null, "outage", null));
+
 /** `seen` and `below` once the owner says `weight`. `seen.since` moves only when the weight changes. */
 function heard(occurrence, weight, at) {
 	const last = occurrence.seen;
@@ -58,12 +62,13 @@ function heard(occurrence, weight, at) {
 
 /**
  * A stored occurrence as a restart takes it up. Nothing is known to have been lower, and what was stored of `seen` may
- * be days old or missing: only its weight counts, from now.
+ * be days old or missing: only its weight counts, from now. The part follows from the code, so it needn't be stored.
  */
 const restarted = (stored, at) => ({
 	...stored,
+	part: partOf(stored.code),
 	seen: { weight: (stored.seen ?? stored.held).weight, since: at },
-	below: belowOf(null, "outage", null)
+	below: NOT_LOWER
 });
 
 /** The part whose answer says something about an occurrence: `health.source` is about the part it names. */
@@ -199,7 +204,9 @@ export function track(previous, round, { now, id, resolved = [] }) {
 		if (hit) return moved(occurrence, hit.found, now);
 		if (occurrence.code === DEPLOY) return { ...kept, unchecked: null };
 		const broken = result.broken.some((bad) => nameOf(bad.code, bad.subject) === name);
-		if (broken || result.unnamed) return { ...kept, unchecked: null };
+		// Its entry is there and can't be used: that isn't "gone", so the quiet time starts anew after it.
+		if (broken) return { ...kept, below: NOT_LOWER, unchecked: null };
+		if (result.unnamed) return { ...kept, unchecked: null };
 		return moved(occurrence, null, now);
 	}
 

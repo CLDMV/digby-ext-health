@@ -127,7 +127,7 @@ describe("an entry of a part's list", () => {
 
 	it("row 3: an entry with another part's code is bad", () => {
 		const { subject } = good();
-		expect(entry("server", { ...good(), code: "zones.down" }, NOW), "another part's code").toEqual({ bad: true, code: null, subject });
+		expect(entry("server", { ...good(), code: "zones.down" }, NOW), "another part's code").toEqual({ bad: true, code: "zones.down", subject });
 		expect(entry("zones", { ...good(), code: "zones.down" }, NOW).entry?.code).toBe("zones.down");
 	});
 

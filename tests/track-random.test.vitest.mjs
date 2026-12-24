@@ -227,8 +227,10 @@ function check(rounds, random, seen, fault = {}) {
 			if (one.code === "health.source") weight = result.state === "read" ? 0 : result.state === "failed" ? 2 : null;
 			else if (result.state === "read") {
 				const found = result.findings.find((finding) => nameOf(finding) === nameOf(one));
-				const unsure = result.unnamed || one.code === "app.deploy" || result.broken.some((bad) => nameOf(bad) === nameOf(one));
-				weight = found ? RANK[found.weight] : unsure ? null : 0;
+				const broken = result.broken.some((bad) => nameOf(bad) === nameOf(one));
+				const unsure = result.unnamed || one.code === "app.deploy";
+				// A malformed entry is there: whatever it says, the time since it went or got better starts anew.
+				weight = found ? RANK[found.weight] : broken ? Infinity : unsure ? null : 0;
 			}
 			if (weight === null) continue;
 			if (!reports.has(nameOf(one))) reports.set(nameOf(one), []);

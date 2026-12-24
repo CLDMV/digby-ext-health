@@ -222,6 +222,11 @@ describe("one round over the parts", () => {
 		expect(readable).toEqual(
 			result("server", "read", null, [good("b")], { bad: 1, broken: [{ code: "server.listener", subject: "a" }] })
 		);
+		const foreign = await one([{ ...good("a"), code: "zones.down" }, good("b")]);
+		expect([foreign.findings, foreign.bad, foreign.unnamed], "another part's code is readable").toEqual([[good("b")], 1, false]);
+		const { reader } = harness({ parts: two.slice(0, 1), call: () => [good("a")] });
+		const early = Date.parse("2026-12-24T14:00:00.000Z");
+		expect((await reader.round(early))[0].findings[0].since, "the round's time bounds since").toBe("2026-12-24T14:00:00.000Z");
 		const thrower = Object.defineProperty([good("b"), null], 1, {
 			get() {
 				throw new Error("no");

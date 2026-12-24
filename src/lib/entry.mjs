@@ -110,7 +110,7 @@ function isObject(raw) {
  * @param {unknown} raw - the entry as it came
  * @param {number} [now] - a `since` after this becomes this
  * @returns {{ entry: object } | { bad: true, code: string|null, subject: string|null }} `code` and `subject` of a bad
- *   entry are given only where they can name a finding of this part
+ *   entry are given only where they are well-formed
  */
 export function entry(part, raw, now) {
 	if (!isObject(raw)) return { bad: true, code: null, subject: null };
@@ -123,10 +123,10 @@ export function entry(part, raw, now) {
 			unreadable = true;
 		}
 	}
-	const code = typeof got.code === "string" && CODE.test(got.code) && partOf(got.code) === part ? got.code : null;
+	const code = typeof got.code === "string" && CODE.test(got.code) ? got.code : null;
 	const subject = typeof got.subject === "string" && got.subject.length >= 1 && got.subject.length <= SUBJECT_LENGTH ? got.subject : null;
 	const bad = { bad: true, code, subject };
-	if (unreadable || code === null || subject === null) return bad;
+	if (unreadable || code === null || subject === null || partOf(code) !== part) return bad;
 	if (rank(got.weight) < 1) return bad;
 	const since = readDate(got.since);
 	if (since === null) return bad;

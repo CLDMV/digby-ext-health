@@ -181,9 +181,24 @@ describe("what health remembers", () => {
 		expect(own(again).unchecked, "read again").toBe(null);
 		expect(again.parts.server).toEqual({ state: "read", since: null, why: null, bad: 0 });
 		expect(sources(again)[0].seen.weight).toBe("none");
-		expect(sources(run.step(32, [unread("server")])).map((occurrence) => occurrence.seen.weight)).toEqual(["risk"]);
+		expect(sources(run.step(32, [unread("server")])).map((occurrence) => occurrence.seen.weight), "one failure counts for an open one").toEqual(["risk"]);
 		run.step(33, server(finding()));
 		expect(sources(run.step(43, server(finding())))).toEqual([]);
+
+		// One failed round every 9 minutes opens nothing, and keeps open what 10 minutes of failures opened.
+		const flaky = (run, from) => {
+			let last;
+			for (let minute = from; minute <= from + 90; minute++) last = run.step(minute, (minute - from) % 9 === 0 ? [unread("server")] : server());
+			return sources(last).length;
+		};
+		expect(flaky(follow(), 0), "single failures open nothing").toBe(0);
+		const kept = follow();
+		kept.step(0, [unread("server")]);
+		expect(sources(kept.step(10, [unread("server")])).length).toBe(1);
+		expect(flaky(kept, 11), "one failure every 9 minutes keeps it open").toBe(1);
+		kept.step(102, server());
+		expect(sources(kept.step(111, server())).length).toBe(1);
+		expect(sources(kept.step(112, server()))).toEqual([]);
 	});
 
 	it("row 18: the quiet time doesn't finish anything while the part is unread", () => {
@@ -232,6 +247,19 @@ describe("what health remembers", () => {
 		nameless.answer.list = [{ weight: "risk" }, finding({ weight: "risk" }), finding({ subject: "new" })];
 		const mixed = await nameless.next(16);
 		expect(mixed.open.map((occurrence) => occurrence.seen.weight)).toEqual(["risk", "outage", "outage"]);
+
+		// Gone, then there but malformed, then gone: the time while it was there doesn't count as gone.
+		const between = await start();
+		between.answer.list = [other];
+		await between.next(1);
+		between.answer.list = [other, finding({ weight: "nope" })];
+		await between.next(2);
+		await between.next(30);
+		between.answer.list = [other];
+		expect((await between.next(31)).open.length, "a malformed entry counted as gone").toBe(2);
+		expect((await between.next(40)).open.length).toBe(2);
+		const over = await between.next(41);
+		expect([over.open.map((occurrence) => occurrence.subject), over.ended[0].ended]).toEqual([[other.subject], iso(31)]);
 	});
 
 	it("row 20: a part that isn't in the app ends its findings at once, a missing one ends nothing", () => {
@@ -355,7 +383,7 @@ describe("what health remembers", () => {
 		expect(held(next)).toEqual(["outage", "outage"]);
 		expect(next.save).toEqual([]);
 
-		const bare = { open: stored.open.map(({ seen, ...rest }) => rest), ended: [] };
+		const bare = { open: stored.open.map(({ seen, part, ...rest }) => rest), ended: [] };
 		for (const before of [stored, bare]) {
 			const restarted = follow(before).step(60, [unread("server")]);
 			expect(
@@ -364,6 +392,13 @@ describe("what health remembers", () => {
 			).toEqual([
 				{ weight: "outage", since: iso(60) },
 				{ weight: "outage", since: iso(60) }
+			]);
+			expect(
+				restarted.open.map((occurrence) => [occurrence.part, occurrence.unchecked]),
+				"the part comes from the code"
+			).toEqual([
+				["server", iso(60)],
+				["server", iso(60)]
 			]);
 		}
 	});
