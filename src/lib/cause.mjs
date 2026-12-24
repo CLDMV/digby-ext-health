@@ -17,7 +17,7 @@
  * Is a finding only a consequence of another one. The table is data, in the order in which causes win.
  */
 
-import { nameOf, rank } from "./entry.mjs";
+import { byName, nameOf, rank } from "./entry.mjs";
 import { partNamed, partOf } from "./parts.mjs";
 
 const BY_DATE = ["expired", "early"];
@@ -89,8 +89,6 @@ function covered(line, other, occurrence) {
 			hasValues(match.values, occurrence)
 	);
 }
-
-const byName = (a, b) => (nameOf(a.code, a.subject) < nameOf(b.code, b.subject) ? -1 : 1);
 
 /**
  * @param {object} occurrence - open or over

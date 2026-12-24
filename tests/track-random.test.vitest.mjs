@@ -249,18 +249,19 @@ function check(rounds, random, seen, fault = {}) {
 			const recent = (falls.get(name) ?? []).filter((time) => now - time < DAY);
 			falls.set(name, [...recent, now]);
 			if (result.state === "absent" || closed(one)) continue;
-			const quiet = recent.length >= 2 ? 6 * 60 * MINUTE : 10 * MINUTE;
 			const list = reports.get(name) ?? [];
 			let since = null;
 			for (let i = list.length - 1; i >= 0 && list[i].weight <= RANK[next.held.weight] && list[i].now >= restartedAt; i--) since = list[i].now;
-			if (since === null || now - since < quiet) return wrong(`held went down early: ${name}`);
-			seen.drops++;
-			if (recent.length >= 2) seen.long++;
-			if (now - since < 6 * 60 * MINUTE) {
+			// Counted first and without the falls: a `track` that never takes the 6 hours is caught here too.
+			if (since !== null && now - since < 6 * 60 * MINUTE) {
 				const times = [...(quick.get(name) ?? []).filter((time) => now - time < DAY), now];
 				quick.set(name, times);
 				if (times.length > 2) return wrong(`a third short step down in a day: ${name}`);
 			}
+			const quiet = recent.length >= 2 ? 6 * 60 * MINUTE : 10 * MINUTE;
+			if (since === null || now - since < quiet) return wrong(`held went down early: ${name}`);
+			seen.drops++;
+			if (recent.length >= 2) seen.long++;
 		}
 
 		if (!fault.round && !fault.out && !fault.previous) {

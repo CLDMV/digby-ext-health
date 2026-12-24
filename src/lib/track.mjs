@@ -21,7 +21,7 @@
  * lower for the whole quiet time. `below` says, for each step, since when `seen` has been lower than it.
  */
 
-import { nameOf, notAfter, rank, readDate, WEIGHTS } from "./entry.mjs";
+import { byName, nameOf, notAfter, rank, readDate, WEIGHTS } from "./entry.mjs";
 
 const MINUTE = 60_000;
 const QUIET = 10 * MINUTE;
@@ -40,18 +40,20 @@ const span = (from, now) => Math.max(0, now - Date.parse(from));
 
 const lastDay = (falls, now) => falls.filter((time) => span(time, now) < DAY);
 
-const byName = (a, b) => {
-	const left = nameOf(a.code, a.subject);
-	const right = nameOf(b.code, b.subject);
-	if (left !== right) return left < right ? -1 : 1;
-	return a.ended < b.ended ? -1 : a.ended > b.ended ? 1 : 0;
-};
+/** Ended ones with the same name stand in the order in which they ended. */
+const byNameAndEnd = (a, b) => byName(a, b) || (a.ended < b.ended ? -1 : a.ended > b.ended ? 1 : 0);
 
 /** For each step, since when `seen` has been lower than it: what `before` says, else `at`, and null where it isn't. */
 function belowOf(before, weight, at) {
 	const below = {};
 	for (const step of STEPS) below[step] = rank(weight) < rank(step) ? (before?.[step] ?? at) : null;
 	return below;
+}
+
+/** `seen` and `below` once the owner says `weight`. `seen.since` moves only when the weight changes. */
+function heard(occurrence, weight, at) {
+	const last = occurrence.seen ?? occurrence.held;
+	return { seen: last.weight === weight ? last : { weight, since: at }, below: belowOf(occurrence.below, weight, at) };
 }
 
 /** The part whose answer says something about an occurrence: `health.source` is about the part it names. */
@@ -96,9 +98,7 @@ function opened(part, found, falls, now, id) {
 function moved(occurrence, found, now) {
 	const at = iso(now);
 	const weight = found?.weight ?? "none";
-	const last = occurrence.seen ?? occurrence.held;
-	const seen = last.weight === weight ? last : { weight, since: at };
-	const below = belowOf(occurrence.below, weight, at);
+	const { seen, below } = heard(occurrence, weight, at);
 	let falls = lastDay(occurrence.falls ?? [], now);
 	let held = occurrence.held;
 	if (rank(weight) > rank(held.weight)) held = { weight, since: at };
@@ -132,11 +132,10 @@ function moved(occurrence, found, now) {
 /** An occurrence that is over at once: its part isn't in the app, or an administrator closed it. */
 function finished(occurrence, now) {
 	const at = iso(now);
-	const last = occurrence.seen ?? occurrence.held;
-	const below = belowOf(occurrence.below, "none", at);
+	const { seen, below } = heard(occurrence, "none", at);
 	return {
 		...occurrence,
-		seen: last.weight === "none" ? last : { weight: "none", since: at },
+		seen,
 		held: { weight: "none", since: at },
 		below,
 		falls: [...lastDay(occurrence.falls ?? [], now), at],
@@ -240,6 +239,6 @@ export function track(previous, round, { now, id, resolved = [] }) {
 	}
 
 	open.sort(byName);
-	const allEnded = [...old, ...ended].sort(byName);
+	const allEnded = [...old, ...ended].sort(byNameAndEnd);
 	return { open, ended: allEnded, parts, save: changed.sort(byName).map((occurrence) => occurrence.id) };
 }

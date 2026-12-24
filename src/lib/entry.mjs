@@ -29,6 +29,13 @@ export const rank = (weight) => WEIGHTS.indexOf(weight);
 /** What one finding is known by. */
 export const nameOf = (code, subject) => JSON.stringify([code, subject]);
 
+/** The order of findings and occurrences, by what they are known by. */
+export function byName(a, b) {
+	const left = nameOf(a.code, a.subject);
+	const right = nameOf(b.code, b.subject);
+	return left < right ? -1 : left > right ? 1 : 0;
+}
+
 const SUBJECT_LENGTH = 200;
 const VALUES_COUNT = 20;
 const TEXT_LENGTH = 500;
