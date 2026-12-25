@@ -144,6 +144,19 @@ describe("standing", () => {
 		expect(keys({ findings: { groups: groups({ open: [{}] }) } })).toEqual(["fine"]);
 	});
 
+	it("row 33: a finding rummage couldn't read again isn't confirmed, and the page asks soon", () => {
+		const rows = [{ id: "a" }, { id: "b", $action: { state: "stale" } }];
+		expect(keys({ findings: { rows } })).toEqual(["stale"]);
+		expect(keys({ findings: { rows, groups: groups({ acknowledged: [{}] }) } }), "never nothing new").toEqual(["stale"]);
+		expect(keys({ findings: { rows: [{ id: "a", $action: { state: "syncing" } }] } })).toEqual(["fine"]);
+		const unsure = (given) => say(given).unsure;
+		expect(unsure()).toBe(false);
+		expect(unsure({ findings: { rows } })).toBe(true);
+		expect(unsure({ checks: { row: stale() } })).toBe(true);
+		expect(unsure({ findings: { state: "failed", refused: true } })).toBe(true);
+		expect(unsure({ findings: { state: "denied" } })).toBe(true);
+	});
+
 	it("row 6: which sections have something to stand on", () => {
 		expect(say().show).toEqual({ findings: true, parts: true });
 		expect(say({ findings: { state: "failed" } }).show).toEqual({ findings: false, parts: true });

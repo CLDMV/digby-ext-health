@@ -43,7 +43,7 @@ export const LINES = Object.freeze([
 ]);
 
 /** The lines that offer to try again. */
-export const RETRIES = Object.freeze(["failed", "broken"]);
+export const RETRIES = Object.freeze(["unread", "failed", "broken"]);
 
 /** Why a part couldn't be checked, as the key of a text and what goes into it. */
 function reason({ state, why, bad }) {
@@ -65,6 +65,9 @@ export function unanswered(parts) {
 
 const line = (key, tone, params = {}) => ({ key, tone, params });
 
+/** Whether rummage says that it couldn't read a row again: what it holds may be old. */
+const old = (row) => row.$action?.state === "stale";
+
 /** One line for each kind of failure in Digby's own check, both announcements as one. */
 function failures(failing) {
 	const lines = COUNTING.filter((kind) => failing.includes(kind)).map((kind) => line(`failing.${kind}`, kind === "clearing" ? "warn" : "error"));
@@ -78,15 +81,17 @@ function failures(failing) {
  * @param {object} sources
  * @param {{ state: string, row?: object, first: boolean, refused: boolean }} sources.checks - `state` is `loading`,
  *   `shown`, `unread`, `failed`, `denied` or `broken`; `first` while no ask has settled; `refused` after a failed one
- * @param {{ state: string, groups: object, first: boolean, refused: boolean }} sources.findings - `groups` as `grouped`
+ * @param {{ state: string, rows?: object[], groups: object, first: boolean, refused: boolean }} sources.findings -
+ *   `groups` as `grouped`
  * @returns {{ fine: boolean, lines: Array<{ key: string, tone: string, params: object }>, reread: boolean,
- *   show: { findings: boolean, parts: boolean } }} `reread`: the two answers don't agree. `show`: which sections of the
- *   page have something to stand on
+ *   unsure: boolean, show: { findings: boolean, parts: boolean } }} `reread`: the two answers don't agree. `unsure`: the
+ *   server hasn't confirmed what the page has, so it is asked again soon. `show`: which sections of the page have
+ *   something to stand on
  */
 export function standing({ checks, findings }) {
 	const sources = [checks, findings];
 	if (sources.some((source) => source.state === "denied")) {
-		return { fine: false, lines: [line("denied", "neutral")], reread: false, show: { findings: false, parts: false } };
+		return { fine: false, lines: [line("denied", "neutral")], reread: false, unsure: true, show: { findings: false, parts: false } };
 	}
 	const any = (state) => sources.some((source) => source.state === state);
 	const lines = [];
@@ -94,11 +99,12 @@ export function standing({ checks, findings }) {
 	const { row } = checks;
 	const listed = findings.state === "shown";
 	const { things, outages, pressing, acknowledged } = findings.groups;
+	const rows = findings.rows ?? [];
 
 	if (listed && things > 0) {
 		lines.push(outages > 0 ? line("problems-outage", "error", { count: things, outages }) : line("problems", "warn", { count: things }));
 	}
-	const unconfirmed = shown && (row.$action?.state === "stale" || sources.some((source) => source.state === "shown" && source.refused));
+	const unconfirmed = shown && (old(row) || (listed && rows.some(old)) || sources.some((source) => source.state === "shown" && source.refused));
 	const waiting = sources.some((source) => source.first);
 	if (any("loading") || (unconfirmed && waiting)) lines.push(line("loading", "neutral"));
 	if (any("unread")) lines.push(line("unread", "warn"));
@@ -119,5 +125,6 @@ export function standing({ checks, findings }) {
 	if (lines.length === 0) lines.push(line("fine", "success"));
 
 	const drawn = (source) => source.state === "shown" || source.state === "broken";
-	return { fine: lines[0].key === "fine", lines, reread, show: { findings: drawn(findings), parts: drawn(checks) } };
+	const unsure = unconfirmed || sources.some((source) => source.refused);
+	return { fine: lines[0].key === "fine", lines, reread, unsure, show: { findings: drawn(findings), parts: drawn(checks) } };
 }

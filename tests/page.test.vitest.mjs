@@ -126,6 +126,9 @@ describe("the page", () => {
 		over.open = true;
 		summary.focus();
 		clearRedrawFindings();
+		const written = [];
+		const observer = new MutationObserver((records) => written.push(...records));
+		observer.observe(lineBox(page, "problems"), { subtree: true, childList: true, characterData: true });
 		await h.report([counted(2)], 2 * MINUTE);
 		await when(page, () => titles(page, "open")[0] === "a.example.com failed 2 times.");
 		await h.calm();
@@ -134,6 +137,8 @@ describe("the page", () => {
 		expect(document.activeElement).toBe(summary);
 		expect(await settledRedrawFindings()).toEqual([]);
 		expect(unboundDisplays(page)).toEqual([]);
+		observer.disconnect();
+		expect(written.length, "the line at the top isn't written again").toBe(0);
 	});
 
 	it("row 29: a long text and long steps stand in full, in elements that wrap", async () => {
@@ -188,6 +193,60 @@ describe("the page", () => {
 		expect(lines(page)).toEqual(["problems"]);
 	});
 
+	it("row 32: back online the page asks at once, so nothing stays unconfirmed", async () => {
+		await open();
+		await h.calm();
+		h.r.setOnline(false);
+		comeBack();
+		await h.calm();
+		expect(lines(page)).toEqual(["stale"]);
+		// rummage reads again by itself now; only the page's own ask can end this.
+		h.r.setOnline(true);
+		await h.calm();
+		expect(lines(page)).toEqual(["fine"]);
+	});
+
+	it("row 33: a finding that got worse and couldn't be read again isn't passed off as current", async () => {
+		await h.report([listener("a.example.com")]);
+		await open();
+		await h.calm();
+		expect(lines(page)).toEqual(["problems"]);
+		h.r.stub("health.list", (filter) => (filter?.ids ? refuse() : h.t.as(ANN).invoke("health.list")));
+		await h.report([listener("a.example.com", { weight: "outage" })]);
+		await when(page, () => lines(page).includes("stale"));
+		expect(lines(page)).toEqual(["problems", "stale"]);
+	});
+
+	it("row 34: a part that can't be read for long is said in words, by its name", async () => {
+		say("zones", "throws");
+		await h.round();
+		await h.round(11 * MINUTE);
+		await open();
+		await h.calm();
+		expect(lines(page)).toEqual(["problems", "unanswered"]);
+		expect(titles(page, "open")).toEqual(["“Your domains” has given no usable answer for at least 10 minutes, so nobody knows whether it works."]);
+		expect(rowsOf(page, "open")[0].textContent).toContain("Restart Digby.");
+	});
+
+	it("row 35: each consequence names what it follows from, also the second one", async () => {
+		say("resolver", [finding("resolver.outside", "internet"), finding("resolver.forwarders", "a"), finding("resolver.ready", "b")]);
+		await h.round();
+		await open();
+		await h.calm();
+		const follows = rowsOf(page, "open").map((row) => row.textContent.includes("Follows from: Digby reports “resolver.outside” for internet."));
+		expect(follows).toEqual([false, true, true]);
+	});
+
+	it("row 36: what is over doesn't say what to do", async () => {
+		await h.report([listener("a.example.com")]);
+		await h.clear();
+		await open();
+		await h.calm();
+		expect(titles(page, "over")).toContain(DOWN("a.example.com"));
+		expect(section(page, "over").textContent).not.toContain("Restart the DNS server.");
+		expect(section(page, "over").querySelectorAll(".hui-rows__details")).toHaveLength(0);
+	});
+
 	it("row 19: an acknowledged one is folded away, and back when its time has passed by this page's clock", async () => {
 		await h.report([listener("a.example.com")]);
 		const [stored] = (await h.t.as(ANN).invoke("health.list")).filter((one) => one.ended === null);
@@ -235,6 +294,8 @@ describe("the page", () => {
 			...["outage", "risk", "note"].map((weight) => `weight.${weight}`),
 			...["open", "unanswered", "acknowledged", "over"].map((name) => `section.${name}`),
 			...[...PARTS.map((part) => part.name), "app"].map((name) => `part.${name}`),
+			...["health.source", "app.deploy", "app.degraded"].flatMap((code) => [`finding.${code}.page`, `finding.${code}.steps`]),
+			"finding.health.source.page.missing",
 			...unanswered(states.map((state) => ({ name: "x", since: null, why: null, bad: 0, ...state }))).map((one) => one.why.key)
 		]);
 		expect(flat(health).sort()).toEqual([...used].sort());

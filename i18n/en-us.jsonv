@@ -50,8 +50,27 @@
 			since: "Since {at}",
 			lasted: "From {from} to {to}",
 			unchecked: "Not checked since {at}. It may have changed.",
-			follows: "Follows from the one above.",
+			follows: "Follows from: {cause}",
 			acknowledged: "“{reason}”, until {at}"
+		},
+		finding: {
+			health: {
+				source: {
+					page: "“{part}” has given no usable answer for at least 10 minutes, so nobody knows whether it works.",
+					"page.missing": "“{part}” isn't running, though Digby needs it.",
+					steps: "Restart Digby. If this comes back, look at its log."
+				}
+			},
+			app: {
+				deploy: {
+					page: "Digby's installation reported a problem: {reason}",
+					steps: "Sort it out on the server. This doesn't end by itself: an administrator marks it as sorted out."
+				},
+				degraded: {
+					page: "{subject, select, actions {Some of Digby's work isn't finishing, so changes may be late or missing ({reasons}).} other {“{part}” didn't start.}}",
+					steps: "Restart Digby. If this comes back, look at its log."
+				}
+			}
 		},
 		part: {
 			server: "DNS server",

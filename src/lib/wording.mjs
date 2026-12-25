@@ -15,10 +15,11 @@
 
 /*
  * Which text belongs to a finding. The texts are the part's own, under its i18n prefix:
- * `<part>.finding.<name>.page.<reason>` or `.page`, and the same for `.steps`.
+ * `<part>.finding.<name>.page.<reason>` or `.page`, and the same for `.steps`. The codes of `health` and `app` have no
+ * extension of their own behind them: their texts are this package's, under `health.finding.<code>`.
  */
 
-import { partOf } from "./parts.mjs";
+import { partNamed, partOf } from "./parts.mjs";
 
 /**
  * @param {object} finding - as `health.list` gives it
@@ -27,9 +28,13 @@ import { partOf } from "./parts.mjs";
  */
 export function wording({ code, subject, reason, values }, t) {
 	const part = partOf(code);
-	const base = `${part}.finding.${code.slice(part.length + 1)}`;
+	const base = partNamed(part) ? `${part}.finding.${code.slice(part.length + 1)}` : `health.finding.${code}`;
 	const params = Object.fromEntries(Object.entries(values ?? {}).map(([name, value]) => [name, Array.isArray(value) ? value.join(", ") : value]));
 	params.subject = subject;
+	// Some findings are about a part: `{part}` is the name people know it by.
+	const key = `health.part.${subject}`;
+	const named = t(key);
+	params.part = named === key ? subject : named;
 
 	function text(kind) {
 		const keys = reason ? [`${base}.${kind}.${reason}`, `${base}.${kind}`] : [`${base}.${kind}`];

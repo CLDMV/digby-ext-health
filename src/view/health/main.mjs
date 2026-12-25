@@ -46,7 +46,7 @@ function line(text) {
  * @param {object} mount — the view's mount
  */
 export function render(host, ctx, mount) {
-	const { data, ui, i18n } = ctx;
+	const { data, net, ui, i18n } = ctx;
 	const t = (key, params) => i18n.t(`health.${key}`, params);
 	const clock = new Intl.DateTimeFormat(i18n.locale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 	const time = (iso) => clock.format(new Date(iso));
@@ -78,7 +78,8 @@ export function render(host, ctx, mount) {
 		})
 	);
 
-	function findingList(meta) {
+	/** `going`: an over one has nothing left to do about it, and nothing to wait for. */
+	function findingList(meta, { going = true } = {}) {
 		return ui.rowList({
 			getId: ({ finding }) => finding.id,
 			leading: ({ cause }) => (cause ? line("↳") : null),
@@ -86,14 +87,16 @@ export function render(host, ctx, mount) {
 			meta: ({ finding }) => line(meta(finding)),
 			trailing: ({ finding }) => (VARIANTS[finding.weight] ? ui.badge({ text: t(`weight.${finding.weight}`), variant: VARIANTS[finding.weight] }) : null),
 			details: ({ finding, cause, acknowledgement }) =>
-				[
-					said(finding).steps,
-					finding.unchecked && t("row.unchecked", { at: time(finding.unchecked) }),
-					cause && t("row.follows"),
-					acknowledgement && t("row.acknowledged", { reason: acknowledgement.reason, at: time(acknowledgement.until) })
-				]
-					.filter(Boolean)
-					.map(line)
+				!going
+					? null
+					: [
+							said(finding).steps,
+							finding.unchecked && t("row.unchecked", { at: time(finding.unchecked) }),
+							cause && t("row.follows", { cause: said(cause).page }),
+							acknowledgement && t("row.acknowledged", { reason: acknowledgement.reason, at: time(acknowledgement.until) })
+						]
+							.filter(Boolean)
+							.map(line)
 		});
 	}
 	const since = (finding) => t("row.since", { at: time(finding.since) });
@@ -130,7 +133,7 @@ export function render(host, ctx, mount) {
 		open: section("open", findingList(since)),
 		unanswered: section("unanswered", parts, { after: meaning }),
 		acknowledged: section("acknowledged", findingList(since), { folded: true }),
-		over: section("over", findingList(lasted), { folded: true })
+		over: section("over", findingList(lasted, { going: false }), { folded: true })
 	};
 
 	/** Draws what came from one source; if that throws, the page says so and draws the rest. */
@@ -171,11 +174,12 @@ export function render(host, ctx, mount) {
 			if (!found) continue;
 			const { at } = found.params;
 			notice.setTone(found.tone);
-			notice.setText(t(`line.${key}`, at ? { ...found.params, at: time(at) } : found.params));
+			const text = t(`line.${key}`, at ? { ...found.params, at: time(at) } : found.params);
+			// Written again, a screen reader would say it again after every answer.
+			if (notice.textContent !== text) notice.setText(text);
 		}
 
-		const refused = sources.checks.refused || sources.findings.refused;
-		alarm.within([pause({ again: row?.again, refused, differs: verdict.reread }), groups.ends]);
+		alarm.within([pause({ again: row?.again, refused: verdict.unsure, differs: verdict.reread }), groups.ends]);
 		if (!verdict.reread) reread = false;
 		else if (!reread) {
 			reread = true;
@@ -240,6 +244,12 @@ export function render(host, ctx, mount) {
 			}
 		);
 	}
+	// rummage reads again by itself then, but only an answer to the page's own ask ends "can't confirm".
+	mount.subscriptions.push(
+		net.onChange((online) => {
+			if (online && mount.isLive()) ask();
+		})
+	);
 	document.addEventListener(
 		"visibilitychange",
 		() => {

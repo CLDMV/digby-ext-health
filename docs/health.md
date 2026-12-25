@@ -83,7 +83,7 @@ Anything non-obvious.
 
 **Below it** are what is open (the heaviest first, each consequence under its cause), the parts that couldn't be checked, what somebody already knows about, and what ended in the last 7 days. An ended finding has no weight any more, so it has no badge.
 
-**Stored first.** What the device holds shows at once, also offline. The page asks the server when it opens, when it comes back to the foreground, after "Try again", when the list and the check don't agree, and by itself after the time the server gave (30 seconds while something is missing).
+**Stored first.** What the device holds shows at once, also offline. The page asks the server when it opens, when it comes back to the foreground, when the connection returns, after "Try again", when the list and the check don't agree, and by itself after the time the server gave (30 seconds while something is missing or unconfirmed).
 
 ## Texts of the parts' findings
 
@@ -96,4 +96,4 @@ A part gives the words for its own findings, under its i18n prefix:
 | `<prefix>.finding.<name>.steps` | what to do; may be left out |
 | `<prefix>.finding.<name>.steps.<reason>` | the same for one `reason` |
 
-`<name>` is the code without the part and its dot, and the part's prefix is that part. The texts get the finding's `values` (lists joined with commas) and `subject`. In a jsonv file `page` and `"page.expired"` stand side by side. Without a text the page says which code was reported for which subject.
+`<name>` is the code without the part and its dot, and the part's prefix is that part. The texts get the finding's `values` (lists joined with commas), `subject`, and `part`: the name of a part if the subject is one, else the subject. `health.source`, `app.deploy` and `app.degraded` have no extension of their own; their texts are in this package, under `health.finding.<code>`. In a jsonv file `page` and `"page.expired"` stand side by side. Without a text the page says which code was reported for which subject.

@@ -16,7 +16,7 @@
 /* A page opened offline with nothing saved, and a finding that arrives while the page is open. */
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { lines, lineText, openPage, section, titles, when } from "./helpers/page.mjs";
+import { lineBox, lines, lineText, openPage, section, titles, when } from "./helpers/page.mjs";
 import { ANN, finding, NOW } from "./helpers/parts.mjs";
 
 const listener = (subject, more = {}) => finding("server.listener", subject, more);
@@ -42,6 +42,7 @@ describe("the page, from nothing", () => {
 		await h.calm();
 		expect(lines(page)).toEqual(["unread"]);
 		expect(lineText(page, "unread")).toBe("This device can't reach Digby and has nothing saved to show. Check the connection, then try again.");
+		expect(lineBox(page, "unread").querySelector("button")?.textContent).toBe("Try again");
 		expect(section(page, "open").hidden).toBe(true);
 		h.r.setOnline(true);
 		h.r.suspend();
