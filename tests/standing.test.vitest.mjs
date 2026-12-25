@@ -179,18 +179,28 @@ describe("a source", () => {
 		expect([no.state, no.rows]).toEqual(["denied", []]);
 		expect(landed(no, []).state).toBe("denied");
 		expect(answered(no, [], no.version).state).toBe("shown");
-		// The copy read was begun before either end: after a refusal it is too old, after a failure it still lands.
-		const start = source();
-		const late = copied(failed(start, denied, true), [1], start.version);
-		expect([late.state, late.rows]).toEqual(["denied", []]);
-		expect(copied(failed(start, gone, true), [1], start.version).rows).toEqual([1]);
 	});
 
-	it("row 31: an older answer never lands over a newer one", () => {
-		const start = source();
-		const newer = landed(start, [2]);
-		expect(copied(newer, [1], start.version).rows).toEqual([2]);
-		expect(answered(newer, [1], start.version).rows).toEqual([2]);
-		expect(copied(start, [1], start.version).rows).toEqual([1]);
+	/* One row for each order in which reads can end. Shown: the state, the rows, `first` and `refused`. */
+	const start = source();
+	const newer = () => landed(failed(start, gone, true), [2]);
+	const refusal = () => failed(start, denied, true);
+	const ORDERS = [
+		["an older copy read after newer rows", () => copied(newer(), [1], start.version), ["shown", [2], false, true]],
+		["an older copy read after a refusal", () => copied(refusal(), [1], start.version), ["denied", [], false, true]],
+		["an older ask after newer rows", () => answered(newer(), [1], start.version), ["shown", [2], false, false]],
+		["an older ask after a refusal", () => answered(refusal(), [1], start.version), ["denied", [], false, false]],
+		["an ask begun after a refusal", () => answered(refusal(), [1], refusal().version), ["shown", [1], false, false]],
+		["an older refusal after a newer answer", () => failed(answered(start, [2], start.version), denied, false), ["denied", [], false, false]],
+		["an older failed ask after newer rows", () => failed(landed(start, [2]), gone, true), ["shown", [2], false, true]],
+		["a copy read after an ask that failed first", () => copied(failed(start, gone, true), [1], start.version), ["shown", [1], false, true]]
+	];
+	it.each(ORDERS)("row 31: %s", (_order, read, shown) => {
+		const after = read();
+		expect([after.state, after.rows, after.first, after.refused]).toEqual(shown);
+		if (after.state !== "denied") return;
+		// Only "no access", whatever the other source is doing.
+		const page = standing({ checks: source({ always: true }), findings: after });
+		expect(page.lines.map((one) => one.key)).toEqual(["denied"]);
 	});
 });

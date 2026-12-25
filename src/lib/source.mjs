@@ -29,13 +29,18 @@ export function landed(from, rows) {
 	return replaced(from, rows, from.always && rows.length === 0 ? "unread" : "shown");
 }
 
-/** The first read answered. `since` is the source's `version` when it was begun: something newer stays. */
-export const copied = (from, rows, since) => (from.version === since ? landed(from, rows) : from);
+/** May this read still change the rows? Not if they were replaced after it began, at `version` `since`. */
+const late = (from, since) => from.version !== since;
 
-/** An ask answered. `since` as above. */
+/** The first read answered. `since` is the source's `version` when it was begun. */
+export const copied = (from, rows, since) => (late(from, since) ? from : landed(from, rows));
+
+/** An ask answered. That the server answered is always noted; its rows count as the first read's do. */
 export function answered(from, rows, since) {
-	const now = { ...from, refused: false, first: false, state: from.state === "denied" ? "loading" : from.state };
-	return now.state === "loading" ? landed(now, rows) : copied(now, rows, since);
+	const now = { ...from, refused: false, first: false };
+	if (late(from, since)) return now;
+	// Begun after a refusal, it is newer than that: the source opens again.
+	return landed(from.state === "denied" ? { ...now, state: "loading" } : now, rows);
 }
 
 /**
