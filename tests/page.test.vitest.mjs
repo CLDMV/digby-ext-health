@@ -19,8 +19,6 @@ import { readFileSync } from "node:fs";
 import { loadJsonv } from "@cldmv/rummage/jsonv";
 import { clearRedrawFindings, settledRedrawFindings, unboundDisplays } from "@cldmv/rummage/testing";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { PARTS } from "../src/lib/parts.mjs";
-import { LINES, unanswered } from "../src/lib/standing.mjs";
 import { lineBox, lines, lineText, LONG, openPage, rowsOf, section, STEPS, titles, when } from "./helpers/page.mjs";
 import { ANN, finding, MINUTE, NOW, say } from "./helpers/parts.mjs";
 
@@ -249,10 +247,10 @@ describe("the page", () => {
 			return ++reads > 5 ? h.t.as(ANN).invoke("health.list") : [];
 		});
 		await h.report([listener("new.example.com")]);
-		await when(page, () => lines(page).includes("differs"));
+		await when(page, () => reads > 0);
 		await h.calm();
-		expect(lines(page)).toEqual(["differs"]);
 		expect(reads, "asked once for the disagreement").toBe(1);
+		expect(lines(page)).toEqual(["differs"]);
 		h.r.stub("health.list", null);
 		comeBack();
 		await h.calm();
@@ -261,6 +259,9 @@ describe("the page", () => {
 	});
 
 	it("row 26: the texts are exactly the keys the page uses", async () => {
+		// Imported here, so that the other rows run without them.
+		const { PARTS } = await import("../src/lib/parts.mjs");
+		const { LINES, unanswered } = await import("../src/lib/standing.mjs");
 		const { health } = await loadJsonv(new URL("../i18n/en-us.jsonv", import.meta.url));
 		const flat = (value, at = "") => Object.entries(value).flatMap(([key, one]) => (typeof one === "string" ? [`${at}${key}`] : flat(one, `${at}${key}.`)));
 		const main = readFileSync(new URL("../src/view/health/main.mjs", import.meta.url), "utf8");

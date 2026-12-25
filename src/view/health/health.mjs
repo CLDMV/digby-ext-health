@@ -50,9 +50,12 @@ export function activate(context) {
 	const render = context.own.main.render;
 	context.views?.register?.("health.main", (host, mount) => render(host, context, mount));
 
-	// Functions, not `{ command }`: rummage calls a command with the scope as its argument, which `list` refuses.
-	const invoke = (id, ...args) => globalThis.host.ext.invoke(id, ...args);
-	context.data.register("health-finding", { source: () => invoke("health.list"), byIds: (ids) => invoke("health.list", { ids }) });
+	// Functions, not `{ command }`: rummage calls a command with the scope as its argument, which `list` refuses. The
+	// command is called inside each, which is how `rummage audit reads` knows the data layer.
+	context.data.register("health-finding", {
+		source: () => globalThis.host.ext.invoke("health.list"),
+		byIds: (ids) => globalThis.host.ext.invoke("health.list", { ids })
+	});
 }
 
 export function deactivate() {}
