@@ -22,7 +22,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { composeTestRenderer, installTestDom } from "@cldmv/rummage/testing";
 import { vi } from "vitest";
-import { ANN, compose, JOB, MINUTE, say, silence, writeParts, writeRoles } from "./parts.mjs";
+import { ANN, compose, DAY, JOB, MINUTE, say, silence, writeParts, writeRoles } from "./parts.mjs";
 
 export const LONG = `The server for {subject} ${"doesn't answer on any of its addresses, ".repeat(8)}so nothing is looked up.`;
 export const STEPS = `Restart the DNS server. ${"Then look at its log and check the addresses it listens on. ".repeat(6)}`;
@@ -75,12 +75,23 @@ export async function openPage({ who = ANN, stub = null } = {}) {
 			say("server", findings);
 			await round(ms);
 		},
-		/** Ends everything that is open, so that the next row starts with nothing wrong. */
-		async clear() {
+		/** Every part says that all is well, until what was open is over. Not enough for what came back twice within a day. */
+		async end() {
 			silence();
 			await round();
 			await round(11 * MINUTE);
+		},
+		/**
+		 * After each row, so that the next one starts with nothing open. What ended twice within a day counts as over only
+		 * after six quiet hours, and that is forgotten a day after the last end. Under "Over" the rows' findings stay.
+		 */
+		async clear() {
+			silence();
 			await round();
+			await round(6 * 60 * MINUTE + MINUTE);
+			await round(DAY + MINUTE);
+			const left = (await t.as(ANN).invoke("health.list")).filter((one) => one.ended === null);
+			if (left.length > 0) throw new Error(`still open after the row: ${left.map((one) => `${one.code} ${one.subject}`).join(", ")}`);
 		},
 		/** Settles once no call of the page is under way and none followed. */
 		async calm() {

@@ -116,6 +116,8 @@ describe("the page", () => {
 
 	it("row 23: a round that changes a value keeps the rows, what was opened and the focus", async () => {
 		const counted = (note) => listener("a.example.com", { reason: "counted", values: { note } });
+		await h.report([listener("over.example.com")]);
+		await h.end();
 		await h.report([counted(1)]);
 		await open();
 		await h.calm();
@@ -238,11 +240,11 @@ describe("the page", () => {
 	});
 
 	it("row 36: what is over doesn't say what to do", async () => {
-		await h.report([listener("a.example.com")]);
-		await h.clear();
+		await h.report([listener("fixed.example.com")]);
+		await h.end();
 		await open();
 		await h.calm();
-		expect(titles(page, "over")).toContain(DOWN("a.example.com"));
+		expect(titles(page, "over")).toContain(DOWN("fixed.example.com"));
 		expect(section(page, "over").textContent).not.toContain("Restart the DNS server.");
 		expect(section(page, "over").querySelectorAll(".hui-rows__details")).toHaveLength(0);
 	});
