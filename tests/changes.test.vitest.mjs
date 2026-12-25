@@ -19,7 +19,7 @@ import { describe, expect, it } from "vitest";
 import { createChanges } from "../src/lib/changes.mjs";
 
 describe("changes the page sent", () => {
-	it("row 19: a refusal is kept until the next change, and a close counts as on its way until it is refused", () => {
+	it("row 19: a refusal is kept until the next change or one that was taken, and a close counts as on its way until it is refused", () => {
 		const changes = createChanges();
 		let told = 0;
 		const stop = changes.watch(() => told++);
@@ -33,8 +33,14 @@ describe("changes the page sent", () => {
 		changes.sending("close", "b");
 		expect([changes.closing("b"), changes.refusal("b")]).toEqual([true, undefined]);
 
+		changes.refused("a", "no");
+		changes.taken("a");
+		expect([changes.refusal("a"), told]).toEqual([undefined, 3]);
+		changes.taken("a");
+		expect(told, "nothing to take away").toBe(3);
+
 		stop();
 		changes.refused("a", "late");
-		expect([changes.refusal("a"), told]).toEqual(["late", 1]);
+		expect([changes.refusal("a"), told]).toEqual(["late", 3]);
 	});
 });

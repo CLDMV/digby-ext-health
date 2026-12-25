@@ -37,7 +37,7 @@ What `context.extensions.get("health")` returns. Document each method.
 | `health.checks` | when the last round ended, how each part stands, how many stored findings can't be read, what health itself can't do at the moment, such as saving (`failing`), whether the check has stopped (`stopped`), how long a page that hears nothing waits before asking again (`again`, milliseconds), and how many open findings are `risk` or worse (`open`) | `digby.health.view` |
 | `health.run` | runs a round now and answers like `health.checks` | `digby.health.view` |
 
-A finding also takes two actions, through `records.apply` with `op: "intent"`: `acknowledge` (`reason`, `until`) and `close`.
+A finding also takes two actions, through `records.apply` with `op: "intent"`: `acknowledge` (`reason`, `until`, `weight`) and `close`.
 
 ## What is stored
 
@@ -45,7 +45,7 @@ A finding also takes two actions, through `records.apply` with `op: "intent"`: `
 
 **After 90 days.** What ended more than 90 days ago is removed. Before that, its subject, reason, values, link and the notes of people are emptied, because rummage keeps an older version of a removed record. The kind of fault and its times stay in the database.
 
-**Acknowledge** says "I know about this" with a reason, until a date at most 30 days ahead. It stops counting when that date passes or the finding becomes worse. Saying `until: null` takes it back. It needs `digby.health.view` and `digby.health.acknowledge`.
+**Acknowledge** says "I know about this" with a reason, until a date at most 30 days ahead. It stops counting when that date passes or the finding becomes worse. Saying `until: null` takes it back. `weight` says how serious the finding was when the person saw it (`note`, `risk` or `outage`): if it is worse by the time the server hears of it, only what they saw is acknowledged, and it stays open. Without `weight` it is what counts at that moment. A deployment problem can't be acknowledged, only closed. It needs `digby.health.view` and `digby.health.acknowledge`.
 
 **Close** is for a deployment problem only, which doesn't end by itself. Only an administrator can do it, and an AI connection can't. The next round ends it, and it opens again only if it is raised anew.
 
@@ -87,9 +87,9 @@ Anything non-obvious.
 
 **Gone, and still watched.** A finding isn't over as soon as its problem is gone. Until it is, its row says since when Digby hasn't seen it, in place of what to do. It still counts as open.
 
-**While the form is open** the page goes on updating and what was typed stays. The form says when its finding is over, and then saves nothing; when it has got worse, and then asks for a second Save; and when it has been acknowledged in the meantime.
+**While the form is open** the page goes on updating and what was typed stays. The form says when its finding is over, or when the page can't see it any more, and then saves nothing; when it has got worse, and then Save asks first; and when it has been acknowledged in the meantime. An acknowledgement covers only what the person was shown. If the finding is worse by the time it is saved, it stays open, and its row says that somebody knew about it before.
 
-**Saved on the device first.** Without a connection an action waits on the device, and the finding stays where it is until the server has answered. A change the server doesn't take is said at its finding, also after the page has been left and opened again, until the next change to that finding or a reload. A deployment problem that is being closed has no second "It's sorted out" meanwhile.
+**Saved on the device first.** Without a connection an action waits on the device, and the finding stays where it is until the server has answered. A change the server doesn't take is said at its finding, also after the page has been left and opened again, until the next change to that finding, or the same one sent again, or a reload. A deployment problem that is being closed has no second "It's sorted out" meanwhile.
 
 **Stored first.** What the device holds shows at once, also offline. The page asks the server when it opens, when it comes back to the foreground, when the connection returns, after "Try again", when the list and the check don't agree, and by itself after the time the server gave (30 seconds while something is missing or unconfirmed).
 

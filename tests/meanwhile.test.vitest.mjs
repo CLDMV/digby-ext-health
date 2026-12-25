@@ -21,10 +21,10 @@ const given = { reason: "known", until: "2026-12-30T12:00:00.000Z", by: "p_ada",
 const finding = (more = {}) => ({ weight: "risk", ended: null, acknowledged: null, ...more });
 
 describe("what happened while the form was open", () => {
-	it("row 12: over, worse, and acknowledged in the meantime", () => {
+	it("row 12: over, no longer to be seen, worse, and acknowledged in the meantime", () => {
 		const cases = [
 			["nothing", finding(), finding(), []],
-			["gone", finding(), undefined, ["over"]],
+			["not in the list any more", finding(), undefined, ["lost"]],
 			["over", finding(), finding({ ended: "2026-12-24T11:00:00.000Z", weight: "outage", acknowledged: given }), ["over"]],
 			["worse", finding(), finding({ weight: "outage" }), ["worse"]],
 			["better", finding(), finding({ weight: "note" }), []],

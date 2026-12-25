@@ -17,7 +17,8 @@
  * What may this caller do with this finding. The server answers it for each finding it lists; the intents check again.
  */
 
-const DEPLOY = "app.deploy";
+/** Whether an administrator closes this finding, and nobody acknowledges it: a deployment problem. */
+export const closes = ({ code }) => code === "app.deploy";
 
 /**
  * @param {object} asked
@@ -30,7 +31,7 @@ const DEPLOY = "app.deploy";
 export function may({ finding, stored, rights }) {
 	const no = (why = null) => ({ acknowledge: false, close: false, why });
 	if (!rights?.edit || finding.ended !== null) return no();
-	const deploy = finding.code === DEPLOY;
+	const deploy = closes(finding);
 	if (deploy && !rights.administrator) return no("administrator");
 	if (!deploy && !rights.acknowledge) return no();
 	if (!stored) return no("unsaved");

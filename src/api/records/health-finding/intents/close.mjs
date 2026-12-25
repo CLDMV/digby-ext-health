@@ -16,11 +16,12 @@
 /* An administrator closes a deployment problem. */
 
 import { self } from "@cldmv/rummage/runtime";
+import { closes } from "../../../../lib/may.mjs";
 import { keeper, savedBy } from "../../../../lib/state.mjs";
 
 /** @param {object} finding - the stored record */
 export async function close(finding) {
-	if (finding.code !== "app.deploy" || finding.ended !== null) {
+	if (!closes(finding) || finding.ended !== null) {
 		throw self.host.errors.answer("invalid-transition", "only an open deployment problem can be closed");
 	}
 	// rummage checks here that the caller may. `false` only says it no longer knows the problem, as after a restart.

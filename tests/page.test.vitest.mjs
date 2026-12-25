@@ -296,7 +296,7 @@ describe("the page", () => {
 			// Built from what `may`, `acknowledgement` and `meanwhile` answer.
 			...["unsaved", "administrator"].map((why) => `row.${why}`),
 			...["reason", "until"].map((field) => `form.refused.${field}`),
-			...["over", "worse", "taken"].map((happened) => `form.${happened}`),
+			...["lost", "over", "worse", "taken"].map((happened) => `form.${happened}`),
 			...["outage", "risk", "note"].map((weight) => `weight.${weight}`),
 			...["open", "unanswered", "acknowledged", "over"].map((name) => `section.${name}`),
 			...[...PARTS.map((part) => part.name), "app"].map((name) => `part.${name}`),

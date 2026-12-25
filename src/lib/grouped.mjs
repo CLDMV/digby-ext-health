@@ -17,7 +17,7 @@
  * In which section, and below which cause, each finding stands.
  */
 
-import { acknowledged } from "./acknowledged.mjs";
+import { counts } from "./acknowledged.mjs";
 import { inOrder, pressing, readDate } from "./entry.mjs";
 import { quiet } from "./quiet.mjs";
 
@@ -54,7 +54,7 @@ export function grouped(findings, now) {
 	const going = findings.filter((finding) => finding.ended === null).sort(inOrder);
 	const byId = new Map(going.map((finding) => [finding.id, finding]));
 	const silent = new Set(going.filter((finding) => quiet(finding, byId, now)));
-	const own = (finding) => acknowledged({ held: { weight: finding.weight }, acknowledged: finding.acknowledged }, now);
+	const own = (finding) => counts(finding, now);
 	const entry = ({ finding, cause }) => ({ finding, cause, acknowledgement: own(finding) ? finding.acknowledged : null });
 
 	const open = families(going.filter((finding) => !silent.has(finding)));

@@ -60,8 +60,9 @@ export function activate(context) {
 	});
 	// rummage says nothing by itself about a change the server refused while the app has no queue for actions.
 	context.data.onEvent(({ kind, type, ids, error }) => {
-		if (kind !== "write-failed" || type !== "health-finding") return;
-		for (const id of ids) changes.refused(id, error.message);
+		if (type !== "health-finding") return;
+		if (kind === "write-failed") for (const id of ids) changes.refused(id, error.message);
+		if (kind === "applied") for (const id of ids) changes.taken(id);
 	});
 }
 

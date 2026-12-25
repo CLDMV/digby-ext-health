@@ -17,7 +17,7 @@
    rows; each uses subjects of its own. */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { buttonsOf, DOWN, field, form, happened, hint, press, rowFor, save, sent, type, writes } from "./helpers/actions.mjs";
+import { answer, buttonsOf, DOWN, field, form, happened, hint, press, rowFor, save, sent, type, writes } from "./helpers/actions.mjs";
 import { ACKNOWLEDGE, grant, VIEW, writeGrants } from "./helpers/grants.mjs";
 import { lines, openPage, section, titles, when } from "./helpers/page.mjs";
 import { ANN, finding, NOW, person, rows } from "./helpers/parts.mjs";
@@ -225,17 +225,26 @@ describe("what a person does on the page", () => {
 		for (const other of ["g.example.com", "i.example.com"]) expect(stored(other).data.acknowledged ?? null, other).toBeNull();
 	});
 
-	it("row 13: one that got worse takes a second Save, and one acknowledged meanwhile is said", async () => {
+	it("row 13: one that got worse is asked about before it is saved, and one acknowledged meanwhile is said", { timeout: 10_000 }, async () => {
 		await open([listener("j.example.com"), listener("k.example.com")]);
 		await openForm("j.example.com");
 		type("Known.");
 		await h.report([listener("j.example.com", { weight: "outage" }), listener("k.example.com")]);
 		await when(document.body, () => happened().includes("worse"));
+		expect(form().textContent).toContain("It says now: “Affects devices now”.");
 		save();
 		await h.calm();
-		expect(form(), "the first Save only shows it").not.toBeNull();
+		expect(form(), "Save asks first").not.toBeNull();
 		expect(writes(h)).toEqual([]);
+		await when(document.body, () => answer("Cancel") !== undefined);
+		answer("Cancel").click();
+		await when(document.body, () => answer("Cancel") === undefined);
+		await h.calm();
+		expect(writes(h), "not saved after a no").toEqual([]);
+		expect(field().value).toBe("Known.");
 		save();
+		await when(document.body, () => answer("Yes, I know") !== undefined);
+		answer("Yes, I know").click();
 		await closed();
 		await sent(h);
 		expect(stored("j.example.com").data.acknowledged).toMatchObject({ weight: "outage" });
@@ -247,5 +256,39 @@ describe("what a person does on the page", () => {
 		await when(document.body, () => happened().includes("taken"));
 		expect(form().textContent).toContain("“Ann knows.”");
 		expect(field().value).toBe("Mine.");
+	});
+
+	it("row 21: what got worse before the server heard of it stays open, and its row says that somebody knew", { timeout: 10_000 }, async () => {
+		await open([listener("n.example.com")]);
+		h.r.setOnline(false);
+		await openForm("n.example.com");
+		type("Known.");
+		save();
+		await closed();
+		await h.report([listener("n.example.com", { weight: "outage" })]);
+		h.r.setOnline(true);
+		await sent(h);
+		expect(stored("n.example.com").data, "what the person saw").toMatchObject({ held: { weight: "outage" }, acknowledged: { reason: "Known.", weight: "risk" } });
+		await when(page, () => shown("open", "n.example.com")?.textContent.includes("Somebody knew about this before it got worse: “Known.”") === true);
+		expect(shown("acknowledged", "n.example.com")).toBeUndefined();
+		expect(buttonsOf(shown("open", "n.example.com"))).toEqual(["I know about this"]);
+	});
+
+	it("row 22: who may no longer see it is not told that it is over, and nothing is saved", { timeout: 10_000 }, async () => {
+		await open([listener("o.example.com")]);
+		await openForm("o.example.com");
+		type("Known.");
+		grant({});
+		// Coming back to the foreground asks the server.
+		h.r.suspend();
+		h.r.resume();
+		await when(document.body, () => happened().length > 0);
+		await h.calm();
+		expect(happened()).toEqual(["lost"]);
+		save();
+		await h.calm();
+		expect(writes(h)).toEqual([]);
+		expect(form().querySelector(".hui-sheet__error").textContent).toContain("Nothing can be saved here.");
+		expect(field().value).toBe("Known.");
 	});
 });

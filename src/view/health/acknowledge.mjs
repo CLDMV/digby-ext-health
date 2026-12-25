@@ -15,14 +15,14 @@
 
 /*
  * The form for "I know about this": a reason and the last day. It stays open while the page changes under it, says what
- * happened to its finding, and saves nothing for one that is over.
+ * happened to its finding, and saves nothing for one that is over or that the page can't see any more.
  */
 
 import { acknowledgement, REASON_LENGTH } from "../../lib/acknowledged.mjs";
 import { meanwhile } from "../../lib/meanwhile.mjs";
 import { days, endOf } from "../../lib/until.mjs";
 
-const HAPPENED = { over: "info", worse: "warn", taken: "info" };
+const HAPPENED = { lost: "warn", over: "info", worse: "warn", taken: "info" };
 
 const element = (tag) => document.createElement(tag);
 
@@ -38,13 +38,14 @@ function write(node, text) {
  * @param {(iso: string) => string} page.time
  * @param {(finding: object) => string} page.describe - the finding in words
  * @param {() => object|undefined} page.find - the finding as the page has it now
- * @param {(id: string, args: { reason: string, until: string }) => Promise<unknown>} page.send
+ * @param {(text: string) => Promise<boolean>} page.ask - a question to answer before saving
+ * @param {(id: string, args: { reason: string, until: string, weight: string }) => Promise<unknown>} page.send
  * @returns {{ update: () => void, close: () => void }} `update` after the page has changed
  */
-export function open({ ui, t, time, describe, find, send }) {
+export function open({ ui, t, time, describe, find, ask, send }) {
 	const opened = find();
 	const range = days(Date.now());
-	/** The weight the person has been told of. */
+	/** The weight the person knows of: the one they opened the form for, or said yes to since. */
 	let known = opened.weight;
 
 	const body = element("div");
@@ -86,6 +87,14 @@ export function open({ ui, t, time, describe, find, send }) {
 		control.focus();
 	}
 
+	const weight = (finding) => t(`weight.${finding.weight}`);
+
+	function params(key, finding) {
+		if (key === "worse") return { weight: weight(finding) };
+		if (key === "taken") return { reason: finding.acknowledged.reason, at: time(finding.acknowledged.until) };
+		return undefined;
+	}
+
 	function update() {
 		const current = find();
 		if (current) write(subject, describe(current));
@@ -93,23 +102,28 @@ export function open({ ui, t, time, describe, find, send }) {
 		for (const [key, { box, notice }] of Object.entries(notes)) {
 			box.hidden = !happened.includes(key);
 			if (box.hidden) continue;
-			const given = key === "taken" ? current.acknowledged : null;
-			const text = t(`form.${key}`, given ? { reason: given.reason, at: time(given.until) } : undefined);
+			const text = t(`form.${key}`, params(key, current));
 			if (notice.textContent !== text) notice.setText(text);
 		}
 	}
 
-	function save() {
-		update();
-		const finding = find();
-		if (meanwhile(opened, finding, Date.now()).includes("over")) return false;
-		// Got worse: the first press only makes sure the person has seen that.
-		if (meanwhile({ ...opened, weight: known }, finding, Date.now()).includes("worse")) {
-			known = finding.weight;
-			return false;
+	async function save() {
+		let finding;
+		for (;;) {
+			update();
+			finding = find();
+			const happened = meanwhile({ ...opened, weight: known }, finding, Date.now());
+			const never = happened.find((key) => key === "lost" || key === "over");
+			// The sheet says it beside Save.
+			if (never) throw new Error(t(`form.${never}`));
+			if (!happened.includes("worse")) break;
+			// While the question is open the finding can change again, so it is looked at again after a yes.
+			const asked = finding.weight;
+			if (!(await ask(t("form.worse-ask", { weight: weight(finding) })))) return false;
+			known = asked;
 		}
-		// Not null: that would take an acknowledgement back.
-		const request = { reason: reason.value, until: until.value ? new Date(endOf(until.value)).toISOString() : "" };
+		// `until` is never null: that would take an acknowledgement back. `weight`: a change made offline arrives later.
+		const request = { reason: reason.value, until: until.value ? new Date(endOf(until.value)).toISOString() : "", weight: finding.weight };
 		const { refused } = acknowledgement(request, { now: Date.now(), weight: finding.weight, by: null });
 		if (refused) {
 			refuse(refused);

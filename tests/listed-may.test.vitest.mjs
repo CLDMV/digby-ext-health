@@ -70,6 +70,8 @@ describe("what a caller may do, as the list says it", () => {
 		await expect(intent(person("dave"), one, "acknowledge", known())).rejects.toMatchObject(denied);
 		await expect(intent(person("eve"), two, "close")).rejects.toMatchObject(denied);
 		for (const who of [ANN, person("eve")]) await expect(intent(who, one, "acknowledge", known())).resolves.toMatchObject({ status: "applied" });
+		await expect(intent(ANN, two, "acknowledge", known()), "a deployment problem").rejects.toMatchObject({ code: "invalid-transition" });
+		await expect(intent(ANN, two, "acknowledge", { until: null }), "taken back").resolves.toMatchObject({ status: "applied" });
 		await expect(intent(ANN, two, "close")).resolves.toMatchObject({ status: "applied" });
 	});
 });

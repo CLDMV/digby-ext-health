@@ -17,18 +17,21 @@
 
 import { self } from "@cldmv/rummage/runtime";
 import { acknowledgement } from "../../../../lib/acknowledged.mjs";
+import { closes } from "../../../../lib/may.mjs";
 
 const WHERE = "health-finding.acknowledge";
 
 /**
  * @param {object} finding - the stored record
- * @param {{ reason?: string, until?: string|null }} args - `until: null` takes it back
+ * @param {{ reason?: string, until?: string|null, weight?: string }} args - `until: null` takes it back; `weight` is how
+ *   serious the finding was when the person saw it
  */
 export async function acknowledge(finding, args) {
 	// Both rights: rummage answers an intent with the whole record.
 	await self.host.permissions.require("digby.health.view", WHERE);
 	await self.host.permissions.require("digby.health.acknowledge", WHERE);
 	if (finding.ended !== null) throw self.host.errors.answer("invalid-transition", "this finding is over");
+	if (closes(finding) && args.until !== null) throw self.host.errors.answer("invalid-transition", "a deployment problem is closed by an administrator, not acknowledged");
 	const by = self.host.caller()?.sub ?? null;
 	const made = acknowledgement(args, { now: Date.now(), weight: finding.held.weight, by });
 	if (made?.refused) throw self.host.errors.answer("invalid-field", `this '${made.refused}' can't be used`, { field: made.refused });

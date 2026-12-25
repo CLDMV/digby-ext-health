@@ -33,7 +33,10 @@
 				until: "Choose a day within the next 30 days."
 			},
 			over: "This is over by now. There is nothing left to acknowledge.",
-			worse: "It has got worse since you opened this. Press Save again if it should still count as known.",
+			lost: "This page can't see the problem any more, so it can't say how it stands. Nothing can be saved here.",
+			worse: "It has got worse since you opened this. It says now: “{weight}”.",
+			"worse-ask": "This has got worse since you opened it. It says now: “{weight}”. Should it still count as known?",
+			"worse-yes": "Yes, I know",
 			taken: "It has been marked as known in the meantime: “{reason}”, until {at}. Saving replaces that."
 		},
 		unknown: "Digby reports “{code}” for {subject}. There is no description for it yet.",
@@ -70,6 +73,7 @@
 			unchecked: "Not checked since {at}. It may have changed.",
 			follows: "Follows from: {cause}",
 			acknowledged: "“{reason}”, until {at}",
+			outgrown: "Somebody knew about this before it got worse: “{reason}”",
 			unsaved: "Digby hasn't saved this yet. The button comes once it has.",
 			administrator: "An administrator can mark this as sorted out.",
 			refused: "Not saved: {message}",

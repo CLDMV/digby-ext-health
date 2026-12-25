@@ -35,6 +35,11 @@ export function createChanges() {
 			refusals.set(id, message);
 			for (const watcher of watchers) watcher();
 		},
+		/** The server took a change, also one that rummage sent again: what was refused before no longer counts. */
+		taken(id) {
+			if (!refusals.delete(id)) return;
+			for (const watcher of watchers) watcher();
+		},
 		refusal: (id) => refusals.get(id),
 		/** @returns {() => void} stops watching */
 		watch(watcher) {

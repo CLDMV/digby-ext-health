@@ -20,6 +20,7 @@
  */
 
 import { self } from "@cldmv/rummage/runtime";
+import { outgrown } from "../../lib/acknowledged.mjs";
 import { createAlarm, pause } from "../../lib/alarm.mjs";
 import { goneSince } from "../../lib/gone.mjs";
 import { grouped } from "../../lib/grouped.mjs";
@@ -86,7 +87,8 @@ export function render(host, ctx, mount, changes) {
 			t,
 			time,
 			describe: (finding) => said(finding).page,
-			find: () => findingOf(id),
+			find: () => (mount.isLive() ? findingOf(id) : undefined),
+			ask: (text) => modal.confirm(text, { title: t("form.title"), confirmLabel: t("form.worse-yes") }),
 			send: (found, args) => send("acknowledge", found, args)
 		});
 	}
@@ -146,7 +148,8 @@ export function render(host, ctx, mount, changes) {
 					gone ? t("row.gone", { at: time(gone) }) : said(finding).steps,
 					finding.unchecked && t("row.unchecked", { at: time(finding.unchecked) }),
 					cause && t("row.follows", { cause: said(cause).page }),
-					acknowledgement && t("row.acknowledged", { reason: acknowledgement.reason, at: time(acknowledgement.until) })
+					acknowledgement && t("row.acknowledged", { reason: acknowledgement.reason, at: time(acknowledgement.until) }),
+					outgrown(finding, Date.now()) && t("row.outgrown", { reason: finding.acknowledged.reason })
 				];
 				return [...texts.filter(Boolean).map(line), ...notSaved, ...actions(entry)];
 			}

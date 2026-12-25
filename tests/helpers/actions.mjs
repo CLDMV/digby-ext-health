@@ -40,6 +40,9 @@ export function type(text) {
 }
 export const save = () => form().querySelector(".hui-sheet__save").click();
 
+/** A button of the question over the form. */
+export const answer = (label) => [...document.querySelectorAll(".modal button")].find((button) => button.textContent === label);
+
 /** The record writes the page has sent. */
 export const writes = (h) => h.calls.mock.calls.filter(([command]) => command === "records.apply").map(([, mutation]) => mutation);
 
