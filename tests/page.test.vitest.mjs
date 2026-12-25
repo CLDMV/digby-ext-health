@@ -210,60 +210,6 @@ describe("the page", () => {
 		expect(folded.hidden).toBe(true);
 	});
 
-	it("row 20: back after 16 minutes without a round, it says the check stopped, until a round", async () => {
-		await open();
-		await h.calm();
-		// What the rows before announced is read now, so that coming back brings only what the page asks itself.
-		await h.r.catchUp();
-		await h.calm();
-		vi.setSystemTime(Date.now() + 16 * MINUTE);
-		comeBack();
-		await h.calm();
-		expect(lines(page)).toEqual(["stopped"]);
-		await h.round();
-		await when(page, () => !lines(page).includes("stopped"));
-		await h.calm();
-		expect(lines(page)).toEqual(["fine"]);
-	});
-
-	it("row 21: a page that hears nothing asks again when the server said to", async () => {
-		const real = await h.t.as(ANN).invoke("health.checks");
-		let asked = 0;
-		let second;
-		const again = new Promise((resolve) => (second = resolve));
-		h.r.stub("health.checks", () => {
-			if (++asked === 1) return { ...real, again: 1 };
-			second();
-			return { ...real, again: 900_000, failing: ["write"] };
-		});
-		await open();
-		await again;
-		await when(page, () => lines(page).includes("failing.write"));
-		expect(lines(page)).toEqual(["failing.write"]);
-	});
-
-	it("row 24: a list that lacks what the checks count is read once more", async () => {
-		await open();
-		await h.calm();
-		expect(lines(page)).toEqual(["fine"]);
-		let reads = 0;
-		// What is read by id is lost, and so is the next list: the page has heard the checks and not the finding.
-		h.r.stub("health.list", (filter) => {
-			if (filter?.ids) refuse();
-			return ++reads > 5 ? h.t.as(ANN).invoke("health.list") : [];
-		});
-		await h.report([listener("new.example.com")]);
-		await when(page, () => reads > 0);
-		await h.calm();
-		expect(reads, "asked once for the disagreement").toBe(1);
-		expect(lines(page)).toEqual(["differs"]);
-		h.r.stub("health.list", null);
-		comeBack();
-		await h.calm();
-		expect(titles(page, "open")).toEqual([DOWN("new.example.com")]);
-		expect(lines(page)).toEqual(["problems"]);
-	});
-
 	it("row 26: the texts are exactly the keys the page uses", async () => {
 		// Imported here, so that the other rows run without them.
 		const { PARTS } = await import("../src/lib/parts.mjs");

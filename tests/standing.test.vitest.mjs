@@ -179,6 +179,11 @@ describe("a source", () => {
 		expect([no.state, no.rows]).toEqual(["denied", []]);
 		expect(landed(no, []).state).toBe("denied");
 		expect(answered(no, [], no.version).state).toBe("shown");
+		// The copy read was begun before either end: after a refusal it is too old, after a failure it still lands.
+		const start = source();
+		const late = copied(failed(start, denied, true), [1], start.version);
+		expect([late.state, late.rows]).toEqual(["denied", []]);
+		expect(copied(failed(start, gone, true), [1], start.version).rows).toEqual([1]);
 	});
 
 	it("row 31: an older answer never lands over a newer one", () => {
