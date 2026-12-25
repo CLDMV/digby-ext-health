@@ -23,7 +23,7 @@
 
 import { appFindings } from "./app.mjs";
 import { causeOf } from "./cause.mjs";
-import { readDate } from "./entry.mjs";
+import { pressing, readDate } from "./entry.mjs";
 import { PARTS } from "./parts.mjs";
 import { partResult } from "./read.mjs";
 import { emptied, fromRow, toFields } from "./stored.mjs";
@@ -37,6 +37,8 @@ const KEPT = 90 * DAY;
 const BATCH = 200;
 /** Rows cleared in one round: two writes each, one batch. */
 const CLEARED = BATCH / 2;
+/** Without a finished round for this long, the check has stopped. */
+const STOPPED_AFTER = 15 * MINUTE;
 /** The parts `checks` lists. */
 const NAMES = [...PARTS.map((part) => part.name), "app"];
 const DEPLOY = "app.deploy";
@@ -63,6 +65,7 @@ export function createKeeper({ reader, reports, store, announce, saved, id, now,
 	let finished = null;
 	let unreadable = 0;
 	let cleared = null;
+	const made = now();
 	/** The occurrences still to be written, by id. */
 	const pending = new Map();
 	/** Closed deployment problems: subject to the time of closing. */
@@ -184,8 +187,11 @@ export function createKeeper({ reader, reports, store, announce, saved, id, now,
 		});
 	}
 
+	/** How many open findings need somebody. */
+	const openNow = () => memory.open.filter((occurrence) => pressing(occurrence.held.weight)).length;
+
 	async function tellChecks(at) {
-		const parts = JSON.stringify(partsNow().map(({ state, why, bad }) => [state, why, bad]));
+		const parts = JSON.stringify([partsNow().map(({ state, why, bad }) => [state, why, bad]), [...broken], openNow()]);
 		if (parts === toldParts && !due(toldAt, at, CHECKS_EVERY)) return;
 		await announce.checks();
 		saved(() => {
@@ -279,10 +285,26 @@ export function createKeeper({ reader, reports, store, announce, saved, id, now,
 			const waiting = [...pending.values()].filter((occurrence) => occurrence.ended !== null && !known.has(occurrence.id));
 			return { open: memory.open, ended: [...memory.ended, ...waiting] };
 		},
-		/** How the check itself stands. `failing` names what failed and hasn't worked since. */
+		/**
+		 * How the check itself stands. `failing` names what failed and hasn't worked since. `stopped` is decided here,
+		 * because a device's clock may be wrong. `again` is how long a page that hears nothing waits before it asks.
+		 */
 		checks() {
 			const done = finished !== null;
-			return { id: "health", finished: done ? new Date(finished).toISOString() : null, unreadable, failing: [...broken], parts: done ? partsNow() : [] };
+			const quietFor = now() - (finished ?? made);
+			const stopped = quietFor >= STOPPED_AFTER;
+			let again = 30_000;
+			if (done) again = stopped ? CHECKS_EVERY : Math.min(STOPPED_AFTER, Math.max(1000, STOPPED_AFTER - quietFor));
+			return {
+				id: "health",
+				finished: done ? new Date(finished).toISOString() : null,
+				unreadable,
+				failing: [...broken],
+				parts: done ? partsNow() : [],
+				stopped,
+				again,
+				open: done ? openNow() : null
+			};
 		},
 		close,
 		/** A round that is still running writes and announces nothing any more. */

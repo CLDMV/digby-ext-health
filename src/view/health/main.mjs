@@ -14,32 +14,241 @@
  */
 
 /*
- * The main view's render leaf — composed at ext.<app>.health.main.render.
- *
- * THE HOUSE IDIOM: `ctx.ui.*` primitives for every CONTROL (check rummage
- * docs/ui-primitives.md before hand-rolling one), and lit-html tagged templates
- * (re-exported by @cldmv/rummage/browser) for the STRUCTURE between them.
- * `ctx.ext.invoke` reaches this extension's node commands; `self.*` reaches
- * sibling leaves — inside this call's extent only; capture for anything stored.
+ * The page: how Digby stands, what is open, what couldn't be checked, what somebody knows about, what is over. It reads
+ * the two sources and puts what `src/lib` says about them into primitives, each built once and changed in place.
  */
 
-import { html, render as litRender } from "@cldmv/rummage/browser";
+import { createAlarm, pause } from "../../lib/alarm.mjs";
+import { grouped } from "../../lib/grouped.mjs";
+import { answered, broke, copied, failed, landed, source } from "../../lib/source.mjs";
+import { LINES, RETRIES, standing, unanswered } from "../../lib/standing.mjs";
+import { wording } from "../../lib/wording.mjs";
+
+const TYPES = { checks: "health", findings: "health-finding" };
+const VARIANTS = { outage: "error", risk: "warn", note: "info" };
+
+const element = (tag, className) => {
+	const node = document.createElement(tag);
+	if (className) node.className = className;
+	return node;
+};
+
+/** A text of a row, as an element: what it holds can come from anybody, and a string would be cut to one line. */
+function line(text) {
+	const node = element("span", "health-text");
+	node.textContent = text;
+	return node;
+}
 
 /**
  * @param {HTMLElement} host — the shell-provided mount element
  * @param {object} ctx — the scoped renderer context
+ * @param {object} mount — the view's mount
  */
-export function render(host, ctx) {
-	litRender(
-		html`
-			<div class="health-view">
-				${ctx.ui.emptyState({
-					icon: "🧩",
-					title: { i18n: { key: "health.displayName" } },
-					body: "Scaffolded view — build me."
-				})}
-			</div>
-		`,
-		host
+export function render(host, ctx, mount) {
+	const { data, ui, i18n } = ctx;
+	const t = (key, params) => i18n.t(`health.${key}`, params);
+	const clock = new Intl.DateTimeFormat(i18n.locale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+	const time = (iso) => clock.format(new Date(iso));
+	const said = (finding) => wording(finding, (key, params) => i18n.t(key, params));
+
+	const sources = { checks: source({ always: true }), findings: source() };
+	let asks = 0;
+	/** Whether the page has asked for the disagreement it shows now. */
+	let reread = false;
+	const alarm = createAlarm({ set: (fn, ms) => setTimeout(fn, ms), clear: (timer) => clearTimeout(timer), ring });
+	mount.subscriptions.push(() => alarm.stop());
+
+	const root = element("div", "hui-page health-view");
+	const header = ui.pageHeader({ title: t("displayName") });
+	const heading = header.querySelector("h1");
+	heading.tabIndex = -1;
+	root.append(header);
+
+	const lines = new Map(
+		LINES.map((key) => {
+			const box = element("div");
+			box.dataset.line = key;
+			box.hidden = true;
+			const notice = ui.notice({ text: "", tone: "neutral" });
+			box.append(notice);
+			if (RETRIES.includes(key)) box.append(ui.actionButton({ label: t("retry"), run: () => again(box) }));
+			root.append(box);
+			return [key, { box, notice }];
+		})
 	);
+
+	function findingList(meta) {
+		return ui.rowList({
+			getId: ({ finding }) => finding.id,
+			leading: ({ cause }) => (cause ? line("↳") : null),
+			title: ({ finding }) => line(said(finding).page),
+			meta: ({ finding }) => line(meta(finding)),
+			trailing: ({ finding }) => (VARIANTS[finding.weight] ? ui.badge({ text: t(`weight.${finding.weight}`), variant: VARIANTS[finding.weight] }) : null),
+			details: ({ finding, cause, acknowledgement }) =>
+				[
+					said(finding).steps,
+					finding.unchecked && t("row.unchecked", { at: time(finding.unchecked) }),
+					cause && t("row.follows"),
+					acknowledgement && t("row.acknowledged", { reason: acknowledgement.reason, at: time(acknowledgement.until) })
+				]
+					.filter(Boolean)
+					.map(line)
+		});
+	}
+	const since = (finding) => t("row.since", { at: time(finding.since) });
+	const lasted = (finding) => t("row.lasted", { from: time(finding.since), to: time(finding.ended) });
+
+	/** A section under a heading, or folded away behind one that a person opens. */
+	function section(name, list, { folded = false, after = null } = {}) {
+		const box = element(folded ? "details" : "section");
+		box.dataset.section = name;
+		box.hidden = true;
+		const title = element(folded ? "summary" : "h2");
+		title.textContent = folded ? "" : t(`section.${name}`);
+		box.append(title, list, ...(after ? [after] : []));
+		root.append(box);
+		return {
+			show(count, visible) {
+				if (folded) title.textContent = t(`section.${name}`, { count });
+				box.hidden = !(visible && count > 0);
+			},
+			list
+		};
+	}
+
+	const meaning = element("p");
+	meaning.textContent = t("why.meaning");
+	const parts = ui.rowList({
+		getId: ({ name }) => name,
+		title: ({ name }) => line(t(`part.${name}`)),
+		meta: ({ since: from }) => (from ? line(t("row.since", { at: time(from) })) : null),
+		details: ({ why }) => [line(t(why.key, why.params))]
+	});
+
+	const sections = {
+		open: section("open", findingList(since)),
+		unanswered: section("unanswered", parts, { after: meaning }),
+		acknowledged: section("acknowledged", findingList(since), { folded: true }),
+		over: section("over", findingList(lasted), { folded: true })
+	};
+
+	/** Draws what came from one source; if that throws, the page says so and draws the rest. */
+	function draw(name, fill) {
+		try {
+			return fill();
+		} catch (error) {
+			console.error("[digby-ext-health] the page couldn't be drawn:", error);
+			sources[name] = broke(sources[name]);
+			return null;
+		}
+	}
+
+	function paint() {
+		if (!mount.isLive()) return;
+		const now = Date.now();
+		const groups =
+			draw("findings", () => {
+				const made = grouped(sources.findings.rows, now);
+				for (const name of ["open", "acknowledged", "over"]) sections[name].list.setItems(made[name]);
+				return made;
+			}) ?? grouped([], now);
+		const missing =
+			draw("checks", () => {
+				const listed = unanswered(sources.checks.rows[0]?.parts ?? []);
+				sections.unanswered.list.setItems(listed);
+				return listed;
+			}) ?? [];
+
+		const row = sources.checks.rows[0];
+		const verdict = standing({ checks: { ...sources.checks, row }, findings: { ...sources.findings, groups } });
+
+		for (const name of ["open", "acknowledged", "over"]) sections[name].show(groups[name].length, verdict.show.findings);
+		sections.unanswered.show(missing.length, verdict.show.parts);
+		for (const [key, { box, notice }] of lines) {
+			const found = verdict.lines.find((one) => one.key === key);
+			box.hidden = !found;
+			if (!found) continue;
+			const { at } = found.params;
+			notice.setTone(found.tone);
+			notice.setText(t(`line.${key}`, at ? { ...found.params, at: time(at) } : found.params));
+		}
+
+		const refused = sources.checks.refused || sources.findings.refused;
+		alarm.within([pause({ again: row?.again, refused, differs: verdict.reread }), groups.ends]);
+		if (!verdict.reread) reread = false;
+		else if (!reread) {
+			reread = true;
+			ask();
+		}
+	}
+
+	/** Asks the server for both. Answers false if either failed. */
+	async function ask() {
+		const turn = ++asks;
+		const results = await Promise.all(
+			Object.entries(TYPES).map(async ([name, type]) => {
+				const { version } = sources[name];
+				try {
+					const rows = await data.query(type, { refresh: "server" });
+					if (turn === asks) sources[name] = answered(sources[name], rows, version);
+					return true;
+				} catch (error) {
+					if (turn === asks) sources[name] = failed(sources[name], error, true);
+					return false;
+				}
+			})
+		);
+		paint();
+		return results.every(Boolean);
+	}
+
+	/** "Try again": the button draws itself anew, so the focus goes back to it, or to the heading if its line is gone. */
+	async function again(box) {
+		const ok = await ask();
+		setTimeout(() => {
+			const at = document.activeElement;
+			if (!mount.isLive() || (at && at !== document.body && !box.contains(at))) return;
+			(box.hidden ? heading : box.querySelector("button"))?.focus();
+		}, 0);
+		return ok;
+	}
+
+	function ring() {
+		// Painted first: that ends an acknowledgement on time, also with no connection.
+		paint();
+		if (mount.isLive()) ask();
+	}
+
+	for (const [name, type] of Object.entries(TYPES)) {
+		mount.subscriptions.push(
+			data.watch(type, {}, (rows) => {
+				if (!mount.isLive()) return;
+				sources[name] = landed(sources[name], rows);
+				paint();
+			})
+		);
+		const { version } = sources[name];
+		data.query(type).then(
+			(rows) => {
+				sources[name] = copied(sources[name], rows, version);
+				paint();
+			},
+			(error) => {
+				sources[name] = failed(sources[name], error, false);
+				paint();
+			}
+		);
+	}
+	document.addEventListener(
+		"visibilitychange",
+		() => {
+			if (document.visibilityState === "visible") ask();
+		},
+		{ signal: mount.signal }
+	);
+
+	host.replaceChildren(root);
+	paint();
+	ask();
 }

@@ -14,3 +14,16 @@
  */
 
 /* @cldmv/digby-ext-health view styles — loaded by the registry via contributes.styles. */
+
+/* rummage#1374: a list row cuts a string to one line, so its texts are elements that wrap. */
+.health-view .health-text {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+/* As high as a control, so a finger hits it. */
+.health-view summary {
+	min-height: var(--control-height);
+	line-height: var(--control-height);
+	cursor: pointer;
+}

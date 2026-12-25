@@ -1,0 +1,44 @@
+/**
+ *
+ *	@Project: @cldmv/digby-ext-health
+ *	@Filename: src/lib/wording.mjs
+ *	@Date: 2026-12-25T00:00:00-08:00 (1798185600)
+ *	@Author: Nate Corcoran <CLDMV>
+ *	@Email: <Shinrai@users.noreply.github.com>
+ *	-----
+ *	@Last modified by: Nate Corcoran <CLDMV> (Shinrai@users.noreply.github.com)
+ *	@Last modified time: 2026-12-25T00:00:00-08:00 (1798185600)
+ *	-----
+ *	@Copyright: Copyright (c) 2013-2026 Catalyzed Motivation Inc. All rights reserved.
+ *
+ */
+
+/*
+ * Which text belongs to a finding. The texts are the part's own, under its i18n prefix:
+ * `<part>.finding.<name>.page.<reason>` or `.page`, and the same for `.steps`.
+ */
+
+import { partOf } from "./parts.mjs";
+
+/**
+ * @param {object} finding - as `health.list` gives it
+ * @param {(key: string, params?: object) => string} t - gives back the key if it has no text
+ * @returns {{ page: string, steps: string|null }}
+ */
+export function wording({ code, subject, reason, values }, t) {
+	const part = partOf(code);
+	const base = `${part}.finding.${code.slice(part.length + 1)}`;
+	const params = Object.fromEntries(Object.entries(values ?? {}).map(([name, value]) => [name, Array.isArray(value) ? value.join(", ") : value]));
+	params.subject = subject;
+
+	function text(kind) {
+		const keys = reason ? [`${base}.${kind}.${reason}`, `${base}.${kind}`] : [`${base}.${kind}`];
+		for (const key of keys) {
+			const said = t(key, params);
+			if (said !== key) return said;
+		}
+		return null;
+	}
+
+	return { page: text("page") ?? t("health.unknown", { code, subject }), steps: text("steps") };
+}

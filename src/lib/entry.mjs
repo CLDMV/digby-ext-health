@@ -29,12 +29,18 @@ export const rank = (weight) => WEIGHTS.indexOf(weight);
 /** What one finding is known by. */
 export const nameOf = (code, subject) => JSON.stringify([code, subject]);
 
+/** Whether a weight needs somebody: `risk` or worse. */
+export const pressing = (weight) => rank(weight) >= rank("risk");
+
 /** The order of findings and occurrences, by what they are known by. */
 export function byName(a, b) {
 	const left = nameOf(a.code, a.subject);
 	const right = nameOf(b.code, b.subject);
 	return left < right ? -1 : left > right ? 1 : 0;
 }
+
+/** The order findings stand in: the heaviest first, then the oldest, then by name. */
+export const inOrder = (a, b) => rank(b.weight) - rank(a.weight) || Date.parse(a.since) - Date.parse(b.since) || byName(a, b);
 
 const SUBJECT_LENGTH = 200;
 const VALUES_COUNT = 20;

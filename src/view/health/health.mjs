@@ -48,7 +48,11 @@ export function activate(context) {
 	// CAPTURE-AT-ENTRY: the view factory fires from a shell tab/tile click,
 	// outside any api-call extent — capture the render leaf now, off ctx.own.
 	const render = context.own.main.render;
-	context.views?.register?.("health.main", (host) => render(host, context));
+	context.views?.register?.("health.main", (host, mount) => render(host, context, mount));
+
+	// Functions, not `{ command }`: rummage calls a command with the scope as its argument, which `list` refuses.
+	const invoke = (id, ...args) => globalThis.host.ext.invoke(id, ...args);
+	context.data.register("health-finding", { source: () => invoke("health.list"), byIds: (ids) => invoke("health.list", { ids }) });
 }
 
 export function deactivate() {}

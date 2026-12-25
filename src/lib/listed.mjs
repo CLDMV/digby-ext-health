@@ -21,7 +21,7 @@
 
 import { acknowledged } from "./acknowledged.mjs";
 import { causeOf } from "./cause.mjs";
-import { byName, rank } from "./entry.mjs";
+import { inOrder } from "./entry.mjs";
 import { fromRow } from "./stored.mjs";
 
 const DAY = 24 * 60 * 60_000;
@@ -43,7 +43,7 @@ function wrong(filter) {
 	return key ?? null;
 }
 
-const order = (a, b) => rank(b.held.weight) - rank(a.held.weight) || Date.parse(a.since) - Date.parse(b.since) || byName(a, b);
+const order = (a, b) => inOrder({ ...a, weight: a.held.weight }, { ...b, weight: b.held.weight });
 
 /**
  * @param {{ codes?: string[], ids?: string[], days?: number }|null|undefined} filter - `days` is for ended ones

@@ -1,0 +1,76 @@
+/*
+ *
+ *	@Project: @cldmv/digby-ext-health
+ *	@Filename: i18n/en-us.jsonv
+ *	@Date: 2026-12-25T00:00:00-08:00 (1798185600)
+ *	@Author: Nate Corcoran <CLDMV>
+ *	@Email: <Shinrai@users.noreply.github.com>
+ *	-----
+ *	@Last modified by: Nate Corcoran <CLDMV> (Shinrai@users.noreply.github.com)
+ *	@Last modified time: 2026-12-25T00:00:00-08:00 (1798185600)
+ *	-----
+ *	@Copyright: Copyright (c) 2013-2026 Catalyzed Motivation Inc. All rights reserved.
+ *
+ */
+
+{
+	health: {
+		displayName: "What needs attention",
+		description: "Shows whether Digby is working, and what to do if it isn't.",
+		retry: "Try again",
+		unknown: "Digby reports “{code}” for {subject}. There is no description for it yet.",
+		line: {
+			fine: "Everything works.",
+			quiet: "Nothing new. {count, plural, one {One problem is} other {# problems are}} still there, but somebody already knows about it.",
+			problems: "{count, plural, one {One thing needs} other {# things need}} attention.",
+			"problems-outage": "{count, plural, one {One thing needs} other {# things need}} attention, and {outages, plural, one {one of them affects} other {# of them affect}} your devices now.",
+			loading: "Loading.",
+			unread: "This device can't reach Digby and has nothing saved to show. Check the connection, then try again.",
+			failed: "This page couldn't be loaded, so it can't say how Digby is doing. Try again.",
+			broken: "Part of this page couldn't be drawn, so something may be missing. Reload it.",
+			stale: "This device can't confirm the state right now. You see what Digby said at {at}.",
+			"stale-start": "This device can't confirm the state right now, and Digby hadn't finished its first check when it was last reached.",
+			stopped: "Digby stopped checking itself at {at}. What you see here may be out of date. Restart Digby.",
+			"stopped-start": "Digby has been running for a while but hasn't managed to check itself once. Restart Digby. If this comes back, look at its log.",
+			starting: "Digby has just started and is checking itself for the first time.",
+			unanswered: "Digby can't check everything. {count, plural, one {One part} other {# parts}} didn't answer, see below.",
+			differs: "Reading the list again, because part of it is missing.",
+			denied: "You aren't allowed to see this. Ask an administrator.",
+			failing: {
+				load: "Digby can't read what it remembered, so it can't check anything. Restart Digby. If this comes back, restore a backup.",
+				write: "Digby can't save what it finds. After a restart it will have forgotten it. Check whether the disk is full.",
+				clearing: "Digby can't remove old entries. Nothing is lost. Check whether the disk is full.",
+				telling: "Digby can't tell open pages about changes. Reload this page to see the latest.",
+				other: "Something in Digby's own check fails ({kind}). Look at its log."
+			}
+		},
+		weight: { outage: "Affects devices now", risk: "Needs attention", note: "Good to know" },
+		section: { open: "Open", unanswered: "Couldn't be checked", acknowledged: "Already known ({count})", over: "Over in the last 7 days ({count})" },
+		row: {
+			since: "Since {at}",
+			lasted: "From {from} to {to}",
+			unchecked: "Not checked since {at}. It may have changed.",
+			follows: "Follows from the one above.",
+			acknowledged: "“{reason}”, until {at}"
+		},
+		part: {
+			server: "DNS server",
+			resolver: "Looking up names",
+			zones: "Your domains",
+			views: "Who sees what",
+			transfer: "Copies of domains",
+			networks: "Your network",
+			machines: "Devices",
+			app: "Digby itself"
+		},
+		why: {
+			missing: "It either isn't part of this installation or didn't start.",
+			error: "It answered with an error.",
+			shape: "Its answer couldn't be understood.",
+			slow: "It didn't answer in time.",
+			"failed-missing": "It isn't running, though Digby needs it.",
+			bad: "{count, plural, one {One entry} other {# entries}} in its answer couldn't be read.",
+			meaning: "That doesn't mean it is broken, only that nobody knows."
+		}
+	}
+}

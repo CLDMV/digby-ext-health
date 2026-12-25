@@ -13,7 +13,7 @@
 
 ## What it does
 
-Health asks every part of Digby what is wrong, every 10 seconds, and keeps what it is told. A caller who may see it gets the list of findings, how the check itself stands (which parts could be read), and can start a round at once. A finding can be acknowledged, and a deployment problem can be closed. There is no page yet, and nothing is sent to anyone.
+Health asks every part of Digby what is wrong, every 10 seconds, and keeps what it is told. A caller who may see it gets the list of findings, how the check itself stands (which parts could be read), and can start a round at once. A finding can be acknowledged, and a deployment problem can be closed. The page "What needs attention" shows all of it; nothing can be done there yet, and nothing is sent to anyone.
 
 ## The sectional layout
 
@@ -34,7 +34,7 @@ What `context.extensions.get("health")` returns. Document each method.
 | id | what it does | who may |
 |---|---|---|
 | `health.list` | the findings: what is open, and what ended in the last 7 days (`days`, at most 90), filtered by `codes` or `ids` | `digby.health.view` |
-| `health.checks` | when the last round ended, how each part stands, how many stored findings can't be read, and what health itself can't do at the moment, such as saving (`failing`) | `digby.health.view` |
+| `health.checks` | when the last round ended, how each part stands, how many stored findings can't be read, what health itself can't do at the moment, such as saving (`failing`), whether the check has stopped (`stopped`), how long a page that hears nothing waits before asking again (`again`, milliseconds), and how many open findings are `risk` or worse (`open`) | `digby.health.view` |
 | `health.run` | runs a round now and answers like `health.checks` | `digby.health.view` |
 
 A finding also takes two actions, through `records.apply` with `op: "intent"`: `acknowledge` (`reason`, `until`) and `close`.
@@ -74,3 +74,26 @@ Anything non-obvious.
 **What "not checked since" means.** Health couldn't read the part: it failed, took too long or answered something unreadable. What was open stays exactly as it was. It is never over because of that, and never worse. After 10 minutes the failure to read is a finding of its own. If the part answers and only one entry can't be used, that finding is still there: the 10 minutes until it is over start again once it is gone.
 
 **Why a missing part isn't a broken one.** An app may be built without some parts. A part the app doesn't contain is "not installed", and whatever was open for it is over. A part that may be left out and isn't answering, where it can't be told whether it is in the app, is shown as not running; nothing about it changes and no finding is opened for it.
+
+## The page
+
+"What needs attention" shows how Digby stands. It only reads; acknowledging, closing and running a check again aren't on it yet.
+
+**The line at the top.** It says how many things need attention, or why that can't be told: the page is loading, the device can't reach Digby and has nothing saved, what is shown can't be confirmed, the check has stopped or hasn't run yet, a part didn't answer, or health itself can't read, save, clear up or announce. "Everything works." stands only when there is no other line, so it needs an answer from every part that is in the app. With nothing but acknowledged findings it says that there is nothing new.
+
+**Below it** are what is open (the heaviest first, each consequence under its cause), the parts that couldn't be checked, what somebody already knows about, and what ended in the last 7 days. An ended finding has no weight any more, so it has no badge.
+
+**Stored first.** What the device holds shows at once, also offline. The page asks the server when it opens, when it comes back to the foreground, after "Try again", when the list and the check don't agree, and by itself after the time the server gave (30 seconds while something is missing).
+
+## Texts of the parts' findings
+
+A part gives the words for its own findings, under its i18n prefix:
+
+| key | what it says |
+|---|---|
+| `<prefix>.finding.<name>.page` | what is wrong, one or two plain sentences |
+| `<prefix>.finding.<name>.page.<reason>` | the same for one `reason` |
+| `<prefix>.finding.<name>.steps` | what to do; may be left out |
+| `<prefix>.finding.<name>.steps.<reason>` | the same for one `reason` |
+
+`<name>` is the code without the part and its dot, and the part's prefix is that part. The texts get the finding's `values` (lists joined with commas) and `subject`. In a jsonv file `page` and `"page.expired"` stand side by side. Without a text the page says which code was reported for which subject.
