@@ -21,6 +21,7 @@
 
 import { self } from "@cldmv/rummage/runtime";
 import { createAlarm, pause } from "../../lib/alarm.mjs";
+import { goneSince } from "../../lib/gone.mjs";
 import { grouped } from "../../lib/grouped.mjs";
 import { answered, broke, copied, failed, landed, source } from "../../lib/source.mjs";
 import { LINES, RETRIES, standing, unanswered } from "../../lib/standing.mjs";
@@ -141,8 +142,10 @@ export function render(host, ctx, mount) {
 				const { finding, cause, acknowledgement } = entry;
 				const notSaved = refusals.has(finding.id) ? [line(t("row.refused", { message: refusals.get(finding.id) }))] : [];
 				if (!going) return notSaved.length > 0 ? notSaved : null;
+				// The steps would read as if a repair hadn't worked.
+				const gone = goneSince(finding);
 				const texts = [
-					said(finding).steps,
+					gone ? t("row.gone", { at: time(gone) }) : said(finding).steps,
 					finding.unchecked && t("row.unchecked", { at: time(finding.unchecked) }),
 					cause && t("row.follows", { cause: said(cause).page }),
 					acknowledgement && t("row.acknowledged", { reason: acknowledgement.reason, at: time(acknowledgement.until) })

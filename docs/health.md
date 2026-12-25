@@ -85,6 +85,8 @@ Anything non-obvious.
 
 **What a person can do.** An open finding has "I know about this" for somebody with `digby.health.acknowledge`: a reason and a last day, seven days ahead at first and at most 30 days away. The day ends at midnight where the person is. An acknowledged one has "Count it as open again". A deployment problem has "It's sorted out" instead, for an administrator, and asks before it closes. Somebody who may not do these gets no button, and a finding that Digby hasn't stored yet says that the button comes once it has. The buttons follow `may` from `health.list`; the actions check the rights again.
 
+**Gone, and still watched.** A finding isn't over as soon as its problem is gone. Until it is, its row says since when Digby hasn't seen it, in place of what to do. It still counts as open.
+
 **While the form is open** the page goes on updating and what was typed stays. The form says when its finding is over, and then saves nothing; when it has got worse, and then asks for a second Save; and when it has been acknowledged in the meantime.
 
 **Saved on the device first.** Without a connection an action waits on the device, and the finding stays where it is until the server has answered. A change the server doesn't take is said at its finding.

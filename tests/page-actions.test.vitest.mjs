@@ -19,7 +19,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { buttonsOf, DOWN, field, form, happened, hint, press, rowFor, save, sent, type, writes } from "./helpers/actions.mjs";
 import { ACKNOWLEDGE, grant, VIEW, writeGrants } from "./helpers/grants.mjs";
-import { openPage, section, titles, when } from "./helpers/page.mjs";
+import { lines, openPage, section, titles, when } from "./helpers/page.mjs";
 import { ANN, finding, NOW, person, rows } from "./helpers/parts.mjs";
 
 const listener = (subject, more = {}) => finding("server.listener", subject, more);
@@ -132,8 +132,7 @@ describe("what a person does on the page", () => {
 		await openForm("d.example.com");
 		type("Being looked at.");
 		expect(happened()).toEqual([]);
-		await h.report([]);
-		await h.round(11 * 60_000);
+		await h.end();
 		await when(document.body, () => form() === null || happened().length > 0);
 		expect(form(), "the form is still there").not.toBeNull();
 		expect(happened()).toEqual(["over"]);
@@ -145,6 +144,24 @@ describe("what a person does on the page", () => {
 		h.r.unmount(page);
 		page = null;
 		expect(form(), "leaving the page takes the form with it").toBeNull();
+	});
+
+	it("row 16: a problem that is gone says so in place of what to do, and still counts as open", { timeout: 10_000 }, async () => {
+		await open([listener("l.example.com")]);
+		expect(shown("open", "l.example.com").textContent).toContain("Restart the DNS server.");
+		await h.report([]);
+		const at = new Intl.DateTimeFormat("en-us", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date());
+		// What only changes in memory is announced once a minute.
+		await h.round(61_000);
+		await when(page, () => shown("open", "l.example.com")?.textContent.includes("hasn't seen") === true);
+		const row = shown("open", "l.example.com");
+		expect(row.textContent).toContain(`Digby hasn't seen this since ${at}. It stays here for a while in case it comes back.`);
+		expect(row.textContent).not.toContain("Restart the DNS server.");
+		expect(lines(page)).toEqual(["problems"]);
+		expect(buttonsOf(row)).toEqual(["I know about this"]);
+		await h.report([listener("l.example.com")], 61_000);
+		await when(page, () => shown("open", "l.example.com")?.textContent.includes("Restart the DNS server.") === true);
+		expect(shown("open", "l.example.com").textContent).not.toContain("hasn't seen");
 	});
 
 	it("row 9: offline the finding stays where it is, and a change the server refuses is said at it", { timeout: 10_000 }, async () => {

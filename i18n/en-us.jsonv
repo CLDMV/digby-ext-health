@@ -72,7 +72,8 @@
 			acknowledged: "“{reason}”, until {at}",
 			unsaved: "Digby hasn't saved this yet. The button comes once it has.",
 			administrator: "An administrator can mark this as sorted out.",
-			refused: "Not saved: {message}"
+			refused: "Not saved: {message}",
+			gone: "Digby hasn't seen this since {at}. It stays here for a while in case it comes back."
 		},
 		finding: {
 			health: {
