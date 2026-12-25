@@ -13,7 +13,7 @@
  *
  */
 
-/* The findings a page shows. Nothing is announced when an `until` passes, so a page asks `acknowledged` again with its own clock. */
+/* The findings a page shows, with what the caller may do. Nothing is announced when an `until` passes, so a page asks `acknowledged` again with its own clock. */
 
 import { self } from "@cldmv/rummage/runtime";
 import { listed } from "../../lib/listed.mjs";
@@ -23,7 +23,12 @@ import { keeper } from "../../lib/state.mjs";
 export async function list(filter) {
 	await self.host.permissions.require("digby.health.view", "health.list");
 	const rows = await self.host.records.query("health-finding");
-	const answer = listed(filter, { rows, memory: keeper().now(), now: Date.now() });
+	const rights = {
+		acknowledge: await self.host.permissions.allows("digby.health.acknowledge"),
+		administrator: await self.host.admin.allowed(),
+		edit: await self.host.edit.allowed()
+	};
+	const answer = listed(filter, { rows, memory: keeper().now(), now: Date.now(), rights });
 	if (answer.refused) throw self.host.errors.answer("invalid-field", `health.list: '${answer.refused}' is not a usable filter`, { field: answer.refused });
 	return answer.findings;
 }

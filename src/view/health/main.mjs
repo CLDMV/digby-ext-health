@@ -16,8 +16,10 @@
 /*
  * The page: how Digby stands, what is open, what couldn't be checked, what somebody knows about, what is over. It reads
  * the two sources and puts what `src/lib` says about them into primitives, each built once and changed in place.
+ * A finding gets the buttons the server says the person may use; nothing moves before the server has answered.
  */
 
+import { self } from "@cldmv/rummage/runtime";
 import { createAlarm, pause } from "../../lib/alarm.mjs";
 import { grouped } from "../../lib/grouped.mjs";
 import { answered, broke, copied, failed, landed, source } from "../../lib/source.mjs";
@@ -46,7 +48,8 @@ function line(text) {
  * @param {object} mount — the view's mount
  */
 export function render(host, ctx, mount) {
-	const { data, net, ui, i18n } = ctx;
+	const { data, net, ui, i18n, own } = ctx;
+	const { modal } = self;
 	const t = (key, params) => i18n.t(`health.${key}`, params);
 	const clock = new Intl.DateTimeFormat(i18n.locale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 	const time = (iso) => clock.format(new Date(iso));
@@ -58,6 +61,54 @@ export function render(host, ctx, mount) {
 	let reread = false;
 	const alarm = createAlarm({ set: (fn, ms) => setTimeout(fn, ms), clear: (timer) => clearTimeout(timer), ring });
 	mount.subscriptions.push(() => alarm.stop());
+
+	/** The open form, and what the server said about changes it didn't take, by finding. */
+	let form = null;
+	const refusals = new Map();
+	mount.subscriptions.push(() => form?.close());
+
+	const findingOf = (id) => sources.findings.rows.find((row) => row.id === id);
+	function send(name, id, args) {
+		refusals.delete(id);
+		return data.records(TYPES.findings).intent(name, id, args);
+	}
+	function refused(id, message) {
+		refusals.set(id, message);
+		paint();
+	}
+	/** For a button: what can't even be saved on this device is said like a refusal. */
+	const press = (name, id, args) => send(name, id, args).catch((error) => refused(id, error.message));
+
+	// A handler looks its finding up when it runs: rummage keeps a row, and its listeners, while the row looks the same.
+	function acknowledge(id) {
+		if (!findingOf(id)) return;
+		form?.close();
+		form = own.acknowledge.open({
+			ui,
+			t,
+			time,
+			describe: (finding) => said(finding).page,
+			find: () => findingOf(id),
+			send: (found, args) => send("acknowledge", found, args)
+		});
+	}
+	const takeBack = (id) => press("acknowledge", id, { until: null });
+	async function close(id) {
+		if (!(await modal.confirm(t("close-ask"), { title: t("close"), confirmLabel: t("close") }))) return;
+		if (mount.isLive() && findingOf(id)?.may?.close) await press("close", id, {});
+	}
+
+	const button = (label, onClick) => ui.button({ label, variant: "secondary", size: "sm", onClick });
+
+	/** What a person can do with one finding, as `may` says. */
+	function actions({ finding, acknowledgement }) {
+		const { id, may = {} } = finding;
+		return [
+			may.acknowledge && (acknowledgement ? button(t("again"), () => takeBack(id)) : button(t("acknowledge"), () => acknowledge(id))),
+			may.close && button(t("close"), () => close(id)),
+			may.why && line(t(`row.${may.why}`))
+		].filter(Boolean);
+	}
 
 	const root = element("div", "hui-page health-view");
 	const header = ui.pageHeader({ title: t("displayName") });
@@ -86,17 +137,18 @@ export function render(host, ctx, mount) {
 			title: ({ finding }) => line(said(finding).page),
 			meta: ({ finding }) => line(meta(finding)),
 			trailing: ({ finding }) => (VARIANTS[finding.weight] ? ui.badge({ text: t(`weight.${finding.weight}`), variant: VARIANTS[finding.weight] }) : null),
-			details: ({ finding, cause, acknowledgement }) =>
-				!going
-					? null
-					: [
-							said(finding).steps,
-							finding.unchecked && t("row.unchecked", { at: time(finding.unchecked) }),
-							cause && t("row.follows", { cause: said(cause).page }),
-							acknowledgement && t("row.acknowledged", { reason: acknowledgement.reason, at: time(acknowledgement.until) })
-						]
-							.filter(Boolean)
-							.map(line)
+			details: (entry) => {
+				const { finding, cause, acknowledgement } = entry;
+				const notSaved = refusals.has(finding.id) ? [line(t("row.refused", { message: refusals.get(finding.id) }))] : [];
+				if (!going) return notSaved.length > 0 ? notSaved : null;
+				const texts = [
+					said(finding).steps,
+					finding.unchecked && t("row.unchecked", { at: time(finding.unchecked) }),
+					cause && t("row.follows", { cause: said(cause).page }),
+					acknowledgement && t("row.acknowledged", { reason: acknowledgement.reason, at: time(acknowledgement.until) })
+				];
+				return [...texts.filter(Boolean).map(line), ...notSaved, ...actions(entry)];
+			}
 		});
 	}
 	const since = (finding) => t("row.since", { at: time(finding.since) });
@@ -167,6 +219,7 @@ export function render(host, ctx, mount) {
 		const verdict = standing({ checks: { ...sources.checks, row }, findings: { ...sources.findings, groups } });
 
 		for (const name of ["open", "acknowledged", "over"]) sections[name].show(groups[name].length, verdict.show.findings);
+		form?.update();
 		sections.unanswered.show(missing.length, verdict.show.parts);
 		for (const [key, { box, notice }] of lines) {
 			const found = verdict.lines.find((one) => one.key === key);
@@ -244,6 +297,13 @@ export function render(host, ctx, mount) {
 			}
 		);
 	}
+	// rummage says nothing by itself about a change the server refused while the app has no queue for actions.
+	mount.subscriptions.push(
+		data.onEvent(({ kind, type, ids, error }) => {
+			if (kind !== "write-failed" || type !== TYPES.findings || !mount.isLive()) return;
+			for (const id of ids) refused(id, error.message);
+		})
+	);
 	// rummage reads again by itself then, but only an answer to the page's own ask ends "can't confirm".
 	mount.subscriptions.push(
 		net.onChange((online) => {

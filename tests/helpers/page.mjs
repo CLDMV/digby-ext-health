@@ -45,15 +45,18 @@ const TEXTS = {
 
 const PARTS = ["server", "resolver", "zones", "views", "transfer", "networks", "machines"];
 
-/** The host, the renderer as `who`, and the calls the page makes. `offline` takes the page off the network first. */
-export async function openPage({ who = ANN, stub = null } = {}) {
+/**
+ * The host, the renderer as `who`, and the calls the page makes. `offline` takes the page off the network first. `roles`
+ * writes the grant provider for somebody who isn't Ann; `data` is a database prepared before.
+ */
+export async function openPage({ who = ANN, stub = null, roles = writeRoles, data } = {}) {
 	const dom = await installTestDom({ url: "http://digby.test/" });
 	silence();
 	const { dir, roots } = writeParts(Object.fromEntries(PARTS.map((part) => [part, "leaf"])));
 	const server = roots[PARTS.indexOf("server")];
 	mkdirSync(path.join(server, "i18n"), { recursive: true });
 	writeFileSync(path.join(server, "i18n", "en-us.jsonv"), JSON.stringify(TEXTS));
-	const t = await compose({ roots, roles: who === ANN ? undefined : writeRoles(dir) });
+	const t = await compose({ roots, data, roles: who === ANN ? undefined : roles(dir) });
 	await t.scheduler.run(JOB);
 	const r = await composeTestRenderer(t, { identity: who, session: "x", stub });
 	const calls = vi.spyOn(window.host.ext, "invoke");

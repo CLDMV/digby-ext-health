@@ -16,12 +16,13 @@
 /*
  * Which findings a caller sees, with what. For every occurrence memory has, memory counts: values change without a write,
  * and one whose end couldn't be saved yet is over all the same. From the stored row come only `rowVersion` and
- * `acknowledged`. One that isn't stored is listed too.
+ * `acknowledged`. One that isn't stored is listed too. With each comes what the caller may do with it.
  */
 
 import { acknowledged } from "./acknowledged.mjs";
 import { causeOf } from "./cause.mjs";
 import { inOrder } from "./entry.mjs";
+import { may } from "./may.mjs";
 import { fromRow } from "./stored.mjs";
 
 const DAY = 24 * 60 * 60_000;
@@ -51,10 +52,12 @@ const order = (a, b) => inOrder({ ...a, weight: a.held.weight }, { ...b, weight:
  * @param {object[]} context.rows - the live stored rows
  * @param {{ open: object[], ended: object[] }|null} context.memory - the keeper's `now()`
  * @param {number} context.now - milliseconds
+ * @param {{ acknowledge: boolean, administrator: boolean, edit: boolean }} [context.rights] - the caller's; without
+ *   them nothing may be done
  * @returns {{ findings: object[] }|{ refused: string }} `counts` says whether the acknowledgement counts at `now`.
  *   Nothing is announced when an `until` passes, so a page asks `acknowledged` again with its own clock
  */
-export function listed(filter, { rows, memory, now }) {
+export function listed(filter, { rows, memory, now, rights }) {
 	const asked = filter ?? {};
 	const refused = wrong(asked);
 	if (refused) return { refused };
@@ -99,7 +102,8 @@ export function listed(filter, { rows, memory, now }) {
 			unchecked,
 			cause: causeOf(occurrence, open)?.id ?? null,
 			acknowledged: given,
-			counts: acknowledged({ held, acknowledged: given }, now)
+			counts: acknowledged({ held, acknowledged: given }, now),
+			may: may({ finding: { code, ended }, stored: rowVersion !== undefined, rights })
 		};
 	});
 	return { findings };

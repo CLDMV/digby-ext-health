@@ -19,8 +19,8 @@
 
 import { rank, readDate } from "./entry.mjs";
 
-const REASON_LENGTH = 500;
-const LONGEST = 30 * 24 * 60 * 60_000;
+export const REASON_LENGTH = 500;
+export const LONGEST = 30 * 24 * 60 * 60_000;
 
 /**
  * What to store for a request: the acknowledgement, null to take it back (`until: null`), or `{ refused }` with the

@@ -277,7 +277,7 @@ describe("the page", () => {
 		const { LINES, unanswered } = await import("../src/lib/standing.mjs");
 		const { health } = await loadJsonv(new URL("../i18n/en-us.jsonv", import.meta.url));
 		const flat = (value, at = "") => Object.entries(value).flatMap(([key, one]) => (typeof one === "string" ? [`${at}${key}`] : flat(one, `${at}${key}.`)));
-		const main = readFileSync(new URL("../src/view/health/main.mjs", import.meta.url), "utf8");
+		const view = ["main", "acknowledge"].map((file) => readFileSync(new URL(`../src/view/health/${file}.mjs`, import.meta.url), "utf8")).join("\n");
 		const states = [
 			{ state: "missing" },
 			{ state: "failed", why: "error" },
@@ -291,8 +291,12 @@ describe("the page", () => {
 			"displayName",
 			"description",
 			"unknown",
-			...[...main.matchAll(/\bt\("([a-zA-Z.-]+)"/g)].map((found) => found[1]),
+			...[...view.matchAll(/\bt\("([a-zA-Z.-]+)"/g)].map((found) => found[1]),
 			...LINES.map((key) => `line.${key}`),
+			// Built from what `may`, `acknowledgement` and `meanwhile` answer.
+			...["unsaved", "administrator"].map((why) => `row.${why}`),
+			...["reason", "until"].map((field) => `form.refused.${field}`),
+			...["over", "worse", "taken"].map((happened) => `form.${happened}`),
 			...["outage", "risk", "note"].map((weight) => `weight.${weight}`),
 			...["open", "unanswered", "acknowledged", "over"].map((name) => `section.${name}`),
 			...[...PARTS.map((part) => part.name), "app"].map((name) => `part.${name}`),

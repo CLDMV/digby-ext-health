@@ -1,0 +1,126 @@
+/**
+ *
+ *	@Project: @cldmv/digby-ext-health
+ *	@Filename: src/view/health/acknowledge.mjs
+ *	@Date: 2026-12-25T00:00:00-08:00 (1798185600)
+ *	@Author: Nate Corcoran <CLDMV>
+ *	@Email: <Shinrai@users.noreply.github.com>
+ *	-----
+ *	@Last modified by: Nate Corcoran <CLDMV> (Shinrai@users.noreply.github.com)
+ *	@Last modified time: 2026-12-25T00:00:00-08:00 (1798185600)
+ *	-----
+ *	@Copyright: Copyright (c) 2013-2026 Catalyzed Motivation Inc. All rights reserved.
+ *
+ */
+
+/*
+ * The form for "I know about this": a reason and the last day. It stays open while the page changes under it, says what
+ * happened to its finding, and saves nothing for one that is over.
+ */
+
+import { acknowledgement, REASON_LENGTH } from "../../lib/acknowledged.mjs";
+import { rank } from "../../lib/entry.mjs";
+import { meanwhile } from "../../lib/meanwhile.mjs";
+import { days, endOf } from "../../lib/until.mjs";
+
+const HAPPENED = { over: "info", worse: "warn", taken: "info" };
+
+const element = (tag) => document.createElement(tag);
+
+/** Changed only when it differs: written again, a screen reader would say it again. */
+function write(node, text) {
+	if (node.textContent !== text) node.textContent = text;
+}
+
+/**
+ * @param {object} page - what the page gives the form
+ * @param {object} page.ui
+ * @param {(key: string, params?: object) => string} page.t
+ * @param {(iso: string) => string} page.time
+ * @param {(finding: object) => string} page.describe - the finding in words
+ * @param {() => object|undefined} page.find - the finding as the page has it now
+ * @param {(id: string, args: { reason: string, until: string }) => Promise<unknown>} page.send
+ * @returns {{ update: () => void, close: () => void }} `update` after the page has changed
+ */
+export function open({ ui, t, time, describe, find, send }) {
+	const opened = find();
+	const range = days(Date.now());
+	/** The weight the person has been told of. */
+	let known = opened.weight;
+
+	const body = element("div");
+	const subject = element("p");
+	const intro = element("p");
+	intro.textContent = t("form.intro");
+	body.append(subject, intro);
+
+	const notes = Object.fromEntries(
+		Object.entries(HAPPENED).map(([key, tone]) => {
+			const box = element("div");
+			box.dataset.happened = key;
+			box.hidden = true;
+			const notice = ui.notice({ text: "", tone });
+			box.append(notice);
+			body.append(box);
+			return [key, { box, notice }];
+		})
+	);
+
+	const reason = ui.textInput({ multiline: true, rows: 3, maxLength: REASON_LENGTH, onInput: () => clear("reason") });
+	const until = ui.dateField({ value: range.usual, min: range.first, max: range.last, clearable: false, ariaLabel: t("form.until"), onChange: () => clear("until") });
+	const fields = {
+		reason: { control: reason, row: ui.formRow({ label: t("form.reason"), control: reason, hint: t("form.reason-hint"), required: true }), hint: t("form.reason-hint") },
+		until: { control: until, row: ui.formRow({ label: t("form.until"), control: until }), hint: "" }
+	};
+	body.append(fields.reason.row, fields.until.row);
+
+	function clear(name) {
+		const { control, row, hint } = fields[name];
+		control.removeAttribute("aria-invalid");
+		row.setHint(hint);
+	}
+
+	function refuse(name) {
+		const { control, row } = fields[name];
+		row.setHint(t(`form.refused.${name}`));
+		control.setAttribute("aria-invalid", "true");
+		control.focus();
+	}
+
+	function update() {
+		const current = find();
+		if (current) write(subject, describe(current));
+		const happened = meanwhile(opened, current, Date.now());
+		for (const [key, { box, notice }] of Object.entries(notes)) {
+			box.hidden = !happened.includes(key);
+			if (box.hidden) continue;
+			const given = key === "taken" ? current.acknowledged : null;
+			const text = t(`form.${key}`, given ? { reason: given.reason, at: time(given.until) } : undefined);
+			if (notice.textContent !== text) notice.setText(text);
+		}
+	}
+
+	function save() {
+		update();
+		const finding = find();
+		if (meanwhile(opened, finding, Date.now()).includes("over")) return false;
+		// Got worse: the first press only makes sure the person has seen that.
+		if (rank(finding.weight) > rank(known)) {
+			known = finding.weight;
+			return false;
+		}
+		// Not null: that would take an acknowledgement back.
+		const request = { reason: reason.value, until: until.value ? new Date(endOf(until.value)).toISOString() : "" };
+		const { refused } = acknowledgement(request, { now: Date.now(), weight: finding.weight, by: null });
+		if (refused) {
+			refuse(refused);
+			return false;
+		}
+		return send(finding.id, request);
+	}
+
+	const sheet = ui.sheet({ title: t("form.title"), mode: "edit", recordId: opened.id, edit: () => ({ body, save }) });
+	update();
+	sheet.open();
+	return { update, close: () => sheet.close() };
+}

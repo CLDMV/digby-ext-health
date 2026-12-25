@@ -18,6 +18,24 @@
 		displayName: "What needs attention",
 		description: "Shows whether Digby is working, and what to do if it isn't.",
 		retry: "Try again",
+		acknowledge: "I know about this",
+		again: "Count it as open again",
+		close: "It's sorted out",
+		"close-ask": "Is the update sorted out? Then this goes to \"Over\". It can't be undone.",
+		form: {
+			title: "I know about this",
+			intro: "It stays in the list, but no longer counts as open until the day you choose. If it gets worse, it comes back at once.",
+			reason: "Reason",
+			"reason-hint": "For example: “New certificate is ordered.”",
+			until: "Until the end of",
+			refused: {
+				reason: "Write a short reason.",
+				until: "Choose a day within the next 30 days."
+			},
+			over: "This is over by now. There is nothing left to acknowledge.",
+			worse: "It has got worse since you opened this. Press Save again if it should still count as known.",
+			taken: "It has been marked as known in the meantime: “{reason}”, until {at}. Saving replaces that."
+		},
 		unknown: "Digby reports “{code}” for {subject}. There is no description for it yet.",
 		line: {
 			fine: "Everything works.",
@@ -51,7 +69,10 @@
 			lasted: "From {from} to {to}",
 			unchecked: "Not checked since {at}. It may have changed.",
 			follows: "Follows from: {cause}",
-			acknowledged: "“{reason}”, until {at}"
+			acknowledged: "“{reason}”, until {at}",
+			unsaved: "Digby hasn't saved this yet. The button comes once it has.",
+			administrator: "An administrator can mark this as sorted out.",
+			refused: "Not saved: {message}"
 		},
 		finding: {
 			health: {

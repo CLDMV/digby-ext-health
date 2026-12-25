@@ -13,7 +13,7 @@
 
 ## What it does
 
-Health asks every part of Digby what is wrong, every 10 seconds, and keeps what it is told. A caller who may see it gets the list of findings, how the check itself stands (which parts could be read), and can start a round at once. A finding can be acknowledged, and a deployment problem can be closed. The page "What needs attention" shows all of it; nothing can be done there yet, and nothing is sent to anyone.
+Health asks every part of Digby what is wrong, every 10 seconds, and keeps what it is told. A caller who may see it gets the list of findings, how the check itself stands (which parts could be read), and can start a round at once. A finding can be acknowledged, and a deployment problem can be closed. The page "What needs attention" shows all of it, and there a finding can be acknowledged and a deployment problem closed. Nothing is sent to anyone.
 
 ## The sectional layout
 
@@ -33,7 +33,7 @@ What `context.extensions.get("health")` returns. Document each method.
 
 | id | what it does | who may |
 |---|---|---|
-| `health.list` | the findings: what is open, and what ended in the last 7 days (`days`, at most 90), filtered by `codes` or `ids` | `digby.health.view` |
+| `health.list` | the findings: what is open, and what ended in the last 7 days (`days`, at most 90), filtered by `codes` or `ids`; each with what the caller may do with it (`may`) | `digby.health.view` |
 | `health.checks` | when the last round ended, how each part stands, how many stored findings can't be read, what health itself can't do at the moment, such as saving (`failing`), whether the check has stopped (`stopped`), how long a page that hears nothing waits before asking again (`again`, milliseconds), and how many open findings are `risk` or worse (`open`) | `digby.health.view` |
 | `health.run` | runs a round now and answers like `health.checks` | `digby.health.view` |
 
@@ -77,11 +77,17 @@ Anything non-obvious.
 
 ## The page
 
-"What needs attention" shows how Digby stands. It only reads; acknowledging, closing and running a check again aren't on it yet.
+"What needs attention" shows how Digby stands. Running a check again isn't on it yet.
 
 **The line at the top.** It says how many things need attention, or why that can't be told: the page is loading, the device can't reach Digby and has nothing saved, what is shown can't be confirmed, the check has stopped or hasn't run yet, a part didn't answer, or health itself can't read, save, clear up or announce. "Everything works." stands only when there is no other line, so it needs an answer from every part that is in the app. With nothing but acknowledged findings it says that there is nothing new.
 
 **Below it** are what is open (the heaviest first, each consequence under its cause), the parts that couldn't be checked, what somebody already knows about, and what ended in the last 7 days. An ended finding has no weight any more, so it has no badge.
+
+**What a person can do.** An open finding has "I know about this" for somebody with `digby.health.acknowledge`: a reason and a last day, seven days ahead at first and at most 30 days away. The day ends at midnight where the person is. An acknowledged one has "Count it as open again". A deployment problem has "It's sorted out" instead, for an administrator, and asks before it closes. Somebody who may not do these gets no button, and a finding that Digby hasn't stored yet says that the button comes once it has. The buttons follow `may` from `health.list`; the actions check the rights again.
+
+**While the form is open** the page goes on updating and what was typed stays. The form says when its finding is over, and then saves nothing; when it has got worse, and then asks for a second Save; and when it has been acknowledged in the meantime.
+
+**Saved on the device first.** Without a connection an action waits on the device, and the finding stays where it is until the server has answered. A change the server doesn't take is said at its finding.
 
 **Stored first.** What the device holds shows at once, also offline. The page asks the server when it opens, when it comes back to the foreground, when the connection returns, after "Try again", when the list and the check don't agree, and by itself after the time the server gave (30 seconds while something is missing or unconfirmed).
 
