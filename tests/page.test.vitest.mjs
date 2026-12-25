@@ -67,10 +67,13 @@ describe("the page", () => {
 		const button = lineBox(page, "failed").querySelector("button");
 		expect(button.textContent).toBe("Try again");
 		h.r.stub("health.list", null);
+		const heading = page.querySelector("h1");
+		// Focus changes nothing in the DOM, so `when` would not see it.
+		const focused = new Promise((resolve) => heading.addEventListener("focus", resolve, { once: true }));
 		button.click();
 		await when(page, () => titles(page, "open").length === 1 && lines(page).join() === "problems");
-		const heading = page.querySelector("h1");
-		await when(page, () => document.activeElement === heading);
+		await focused;
+		expect(document.activeElement).toBe(heading);
 		expect(heading.textContent).toBe("What needs attention");
 	});
 
@@ -209,6 +212,9 @@ describe("the page", () => {
 
 	it("row 20: back after 16 minutes without a round, it says the check stopped, until a round", async () => {
 		await open();
+		await h.calm();
+		// What the rows before announced is read now, so that coming back brings only what the page asks itself.
+		await h.r.catchUp();
 		await h.calm();
 		vi.setSystemTime(Date.now() + 16 * MINUTE);
 		comeBack();
