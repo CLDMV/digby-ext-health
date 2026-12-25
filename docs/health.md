@@ -89,7 +89,7 @@ Anything non-obvious.
 
 **While the form is open** the page goes on updating and what was typed stays. The form says when its finding is over, and then saves nothing; when it has got worse, and then asks for a second Save; and when it has been acknowledged in the meantime.
 
-**Saved on the device first.** Without a connection an action waits on the device, and the finding stays where it is until the server has answered. A change the server doesn't take is said at its finding.
+**Saved on the device first.** Without a connection an action waits on the device, and the finding stays where it is until the server has answered. A change the server doesn't take is said at its finding, also after the page has been left and opened again, until the next change to that finding or a reload. A deployment problem that is being closed has no second "It's sorted out" meanwhile.
 
 **Stored first.** What the device holds shows at once, also offline. The page asks the server when it opens, when it comes back to the foreground, when the connection returns, after "Try again", when the list and the check don't agree, and by itself after the time the server gave (30 seconds while something is missing or unconfirmed).
 

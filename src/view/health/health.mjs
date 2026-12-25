@@ -28,6 +28,7 @@
  */
 
 import { resolveAssets } from "@cldmv/rummage/browser";
+import { createChanges } from "../../lib/changes.mjs";
 
 export const name = "health";
 
@@ -48,13 +49,19 @@ export function activate(context) {
 	// CAPTURE-AT-ENTRY: the view factory fires from a shell tab/tile click,
 	// outside any api-call extent — capture the render leaf now, off ctx.own.
 	const render = context.own.main.render;
-	context.views?.register?.("health.main", (host, mount) => render(host, context, mount));
+	const changes = createChanges();
+	context.views?.register?.("health.main", (host, mount) => render(host, context, mount, changes));
 
 	// Functions, not `{ command }`: rummage calls a command with the scope as its argument, which `list` refuses. The
 	// command is called inside each, which is how `rummage audit reads` knows the data layer.
 	context.data.register("health-finding", {
 		source: () => globalThis.host.ext.invoke("health.list"),
 		byIds: (ids) => globalThis.host.ext.invoke("health.list", { ids })
+	});
+	// rummage says nothing by itself about a change the server refused while the app has no queue for actions.
+	context.data.onEvent(({ kind, type, ids, error }) => {
+		if (kind !== "write-failed" || type !== "health-finding") return;
+		for (const id of ids) changes.refused(id, error.message);
 	});
 }
 

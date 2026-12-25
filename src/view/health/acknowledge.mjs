@@ -19,7 +19,6 @@
  */
 
 import { acknowledgement, REASON_LENGTH } from "../../lib/acknowledged.mjs";
-import { rank } from "../../lib/entry.mjs";
 import { meanwhile } from "../../lib/meanwhile.mjs";
 import { days, endOf } from "../../lib/until.mjs";
 
@@ -105,7 +104,7 @@ export function open({ ui, t, time, describe, find, send }) {
 		const finding = find();
 		if (meanwhile(opened, finding, Date.now()).includes("over")) return false;
 		// Got worse: the first press only makes sure the person has seen that.
-		if (rank(finding.weight) > rank(known)) {
+		if (meanwhile({ ...opened, weight: known }, finding, Date.now()).includes("worse")) {
 			known = finding.weight;
 			return false;
 		}

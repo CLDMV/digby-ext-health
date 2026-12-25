@@ -47,8 +47,9 @@ function line(text) {
  * @param {HTMLElement} host — the shell-provided mount element
  * @param {object} ctx — the scoped renderer context
  * @param {object} mount — the view's mount
+ * @param {object} changes — what became of the changes sent, over all visits (`lib/changes.mjs`)
  */
-export function render(host, ctx, mount) {
+export function render(host, ctx, mount, changes) {
 	const { data, net, ui, i18n, own } = ctx;
 	const { modal } = self;
 	const t = (key, params) => i18n.t(`health.${key}`, params);
@@ -63,22 +64,18 @@ export function render(host, ctx, mount) {
 	const alarm = createAlarm({ set: (fn, ms) => setTimeout(fn, ms), clear: (timer) => clearTimeout(timer), ring });
 	mount.subscriptions.push(() => alarm.stop());
 
-	/** The open form, and what the server said about changes it didn't take, by finding. */
+	/** The open form. */
 	let form = null;
-	const refusals = new Map();
 	mount.subscriptions.push(() => form?.close());
 
 	const findingOf = (id) => sources.findings.rows.find((row) => row.id === id);
 	function send(name, id, args) {
-		refusals.delete(id);
+		changes.sending(name, id);
+		paint();
 		return data.records(TYPES.findings).intent(name, id, args);
 	}
-	function refused(id, message) {
-		refusals.set(id, message);
-		paint();
-	}
 	/** For a button: what can't even be saved on this device is said like a refusal. */
-	const press = (name, id, args) => send(name, id, args).catch((error) => refused(id, error.message));
+	const press = (name, id, args) => send(name, id, args).catch((error) => changes.refused(id, error.message));
 
 	// A handler looks its finding up when it runs: rummage keeps a row, and its listeners, while the row looks the same.
 	function acknowledge(id) {
@@ -106,7 +103,7 @@ export function render(host, ctx, mount) {
 		const { id, may = {} } = finding;
 		return [
 			may.acknowledge && (acknowledgement ? button(t("again"), () => takeBack(id)) : button(t("acknowledge"), () => acknowledge(id))),
-			may.close && button(t("close"), () => close(id)),
+			may.close && !changes.closing(id) && button(t("close"), () => close(id)),
 			may.why && line(t(`row.${may.why}`))
 		].filter(Boolean);
 	}
@@ -140,7 +137,8 @@ export function render(host, ctx, mount) {
 			trailing: ({ finding }) => (VARIANTS[finding.weight] ? ui.badge({ text: t(`weight.${finding.weight}`), variant: VARIANTS[finding.weight] }) : null),
 			details: (entry) => {
 				const { finding, cause, acknowledgement } = entry;
-				const notSaved = refusals.has(finding.id) ? [line(t("row.refused", { message: refusals.get(finding.id) }))] : [];
+				const refusal = changes.refusal(finding.id);
+				const notSaved = refusal === undefined ? [] : [line(t("row.refused", { message: refusal }))];
 				if (!going) return notSaved.length > 0 ? notSaved : null;
 				// The steps would read as if a repair hadn't worked.
 				const gone = goneSince(finding);
@@ -300,13 +298,7 @@ export function render(host, ctx, mount) {
 			}
 		);
 	}
-	// rummage says nothing by itself about a change the server refused while the app has no queue for actions.
-	mount.subscriptions.push(
-		data.onEvent(({ kind, type, ids, error }) => {
-			if (kind !== "write-failed" || type !== TYPES.findings || !mount.isLive()) return;
-			for (const id of ids) refused(id, error.message);
-		})
-	);
+	mount.subscriptions.push(changes.watch(paint));
 	// rummage reads again by itself then, but only an answer to the page's own ask ends "can't confirm".
 	mount.subscriptions.push(
 		net.onChange((online) => {

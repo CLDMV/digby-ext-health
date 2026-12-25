@@ -189,6 +189,25 @@ describe("what a person does on the page", () => {
 		await when(page, () => shown("open", "f.example.com")?.textContent.includes("Not saved: ") === true);
 	});
 
+	it("row 17: a refusal that arrives after the person has left the page is said when they come back", { timeout: 10_000 }, async () => {
+		await open([listener("m.example.com")]);
+		h.r.setOnline(false);
+		await openForm("m.example.com");
+		type("Known.");
+		save();
+		await closed();
+		await h.calm();
+		h.r.unmount(page);
+		page = null;
+		grant({ p_eve: [VIEW] });
+		h.r.setOnline(true);
+		await sent(h);
+
+		page = await h.r.render("health.main");
+		await h.calm();
+		await when(page, () => shown("open", "m.example.com")?.textContent.includes("Not saved: ") === true);
+	});
+
 	it("row 10: the form saves its own finding after the list has changed its order", async () => {
 		await open([listener("g.example.com"), listener("h.example.com")]);
 		await openForm("h.example.com");

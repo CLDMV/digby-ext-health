@@ -55,7 +55,7 @@ afterAll(async () => {
 const answer = (page, label) => [...document.querySelectorAll("button")].find((button) => !page.contains(button) && button.textContent === label);
 
 describe("closing a deployment problem", () => {
-	it("row 7: only the open one has the button, it asks first, and it closes that one", async () => {
+	it("row 7: only the open one has the button, it asks first, it closes that one, and only once", { timeout: 10_000 }, async () => {
 		const page = await h.r.render("health.main");
 		await h.calm();
 		await when(page, () => rowFor(page, "open", problem("second")) !== undefined && rowFor(page, "over", problem("first")) !== undefined);
@@ -71,9 +71,13 @@ describe("closing a deployment problem", () => {
 		await h.calm();
 		expect(writes(h), "cancelled").toEqual([]);
 
+		// Offline nothing is answered yet: no second close to send.
+		h.r.setOnline(false);
 		press(row, "It's sorted out");
 		await when(document.body, () => answer(page, "It's sorted out") !== undefined);
 		answer(page, "It's sorted out").click();
+		await when(page, () => buttonsOf(rowFor(page, "open", problem("second"))).length === 0);
+		h.r.setOnline(true);
 		await sent(h);
 		expect(rows(h.t).filter((stored) => stored.data.closed), "both are closed now").toHaveLength(2);
 		await h.round();
