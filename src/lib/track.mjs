@@ -204,8 +204,12 @@ export function track(previous, round, { now, id, resolved = [] }) {
 		if (hit) return moved(occurrence, hit.found, now);
 		if (occurrence.code === DEPLOY) return { ...kept, unchecked: null };
 		const broken = result.broken.some((bad) => nameOf(bad.code, bad.subject) === name);
-		// Its entry is there and can't be used: that isn't "gone", so the quiet time starts anew after it.
-		if (broken) return { ...kept, below: NOT_LOWER, unchecked: null };
+		// Its entry is there and can't be used: that isn't "gone", so the quiet time starts anew after it. One that had
+		// gone quiet is being said again, at a weight nobody can read: what counts, from now.
+		if (broken) {
+			const seen = occurrence.seen.weight === "none" ? { weight: occurrence.held.weight, since: at } : occurrence.seen;
+			return { ...kept, seen, below: NOT_LOWER, unchecked: null };
+		}
 		if (result.unnamed) return { ...kept, unchecked: null };
 		return moved(occurrence, null, now);
 	}
