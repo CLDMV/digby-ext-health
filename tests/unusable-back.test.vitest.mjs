@@ -40,7 +40,7 @@ describe("an unusable entry after quiet", () => {
 		run.step(1, [read("server")]);
 		run.step(5, [unusable()]);
 		expect(run.step(30, [unusable()]).ended).toEqual([]);
-		expect(goneSince(one(run.step(31, [read("server")])))).toBe(iso(31));
+		expect(run.step(31, [read("server")]).open.map(goneSince)).toEqual([iso(31)]);
 		expect(run.step(40, [read("server")]).ended).toEqual([]);
 		expect(run.step(42, [read("server")]).ended.map((o) => o.ended)).toEqual([iso(31)]);
 	});
