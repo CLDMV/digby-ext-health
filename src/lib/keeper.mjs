@@ -24,6 +24,7 @@
 import { appFindings } from "./app.mjs";
 import { causeOf } from "./cause.mjs";
 import { pressing, readDate } from "./entry.mjs";
+import { gathered } from "./gathered.mjs";
 import { PARTS } from "./parts.mjs";
 import { partResult } from "./read.mjs";
 import { emptied, fromRow, toFields } from "./stored.mjs";
@@ -260,7 +261,7 @@ export function createKeeper({ reader, reports, store, announce, saved, id, now,
 		const [results, reported] = await Promise.all([reader.round(at), reports()]);
 		if (stopped) return;
 		forget(reported.raised);
-		const round = withGone([...results, appFindings(reported)]);
+		const round = withGone([...results.map(gathered), appFindings(reported)]);
 		const result = track(memory, round, { now: at, id, resolved: [...resolved.keys()] });
 		memory = result;
 		hold(result);
