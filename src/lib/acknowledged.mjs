@@ -66,7 +66,8 @@ function lasting(given, now) {
 	return until !== null && until > now;
 }
 
-const worse = (weight, given) => rank(weight) > rank(given.weight);
+/** Whether a weight is more than an acknowledgement was given for. */
+export const worse = (weight, given) => rank(weight) > rank(given.weight);
 
 /** The addresses of a finding that its acknowledgement doesn't cover; none for a finding without addresses. */
 function uncovered({ values, acknowledged: given }) {

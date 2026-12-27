@@ -17,8 +17,7 @@
  * Does an acknowledgement keep a finding out of the open ones now: its own, or that of a cause above it.
  */
 
-import { counts } from "./acknowledged.mjs";
-import { rank } from "./entry.mjs";
+import { counts, worse } from "./acknowledged.mjs";
 
 /**
  * @param {object} finding - as `health.list` gives it
@@ -29,7 +28,7 @@ export function quiet(finding, byId, now) {
 	const seen = new Set();
 	for (let at = finding; at && !seen.has(at.id); at = byId.get(at.cause)) {
 		seen.add(at.id);
-		if (counts(at, now) && rank(finding.weight) <= rank(at.acknowledged.weight)) return true;
+		if (counts(at, now) && !worse(finding.weight, at.acknowledged)) return true;
 	}
 	return false;
 }

@@ -21,6 +21,9 @@
 
 import { partNamed, partOf } from "./parts.mjs";
 
+/** How a list reads inside a text. */
+export const inline = (list) => list.join(", ");
+
 /**
  * @param {object} finding - as `health.list` gives it
  * @param {(key: string, params?: object) => string} t - gives back the key if it has no text
@@ -29,7 +32,7 @@ import { partNamed, partOf } from "./parts.mjs";
 export function wording({ code, subject, reason, values }, t) {
 	const part = partOf(code);
 	const base = partNamed(part) ? `${part}.finding.${code.slice(part.length + 1)}` : `health.finding.${code}`;
-	const params = Object.fromEntries(Object.entries(values ?? {}).map(([name, value]) => [name, Array.isArray(value) ? value.join(", ") : value]));
+	const params = Object.fromEntries(Object.entries(values ?? {}).map(([name, value]) => [name, Array.isArray(value) ? inline(value) : value]));
 	params.subject = subject;
 	// Some findings are about a part: `{part}` is the name people know it by.
 	const key = `health.part.${subject}`;

@@ -27,7 +27,7 @@ import { goneSince } from "../../lib/gone.mjs";
 import { grouped } from "../../lib/grouped.mjs";
 import { answered, broke, copied, failed, landed, source } from "../../lib/source.mjs";
 import { LINES, RETRIES, standing, unanswered } from "../../lib/standing.mjs";
-import { wording } from "../../lib/wording.mjs";
+import { inline, wording } from "../../lib/wording.mjs";
 
 const TYPES = { checks: "health", findings: "health-finding" };
 const VARIANTS = { outage: "error", risk: "warn", note: "info" };
@@ -63,7 +63,7 @@ export function render(host, ctx, mount, changes) {
 		const added = newcomers(finding, Date.now());
 		if (added.length === 0) return null;
 		const { shown, more } = abridged(added);
-		return t("row.added", { count: added.length, shown: shown.join(", "), more, reason: finding.acknowledged.reason });
+		return t("row.added", { count: added.length, shown: inline(shown), more, reason: finding.acknowledged.reason });
 	}
 
 	const sources = { checks: source({ always: true }), findings: source() };
