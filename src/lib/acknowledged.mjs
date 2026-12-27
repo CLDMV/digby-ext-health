@@ -27,11 +27,13 @@ const SHOWN_LENGTH = 200;
 
 /**
  * What an address is covered as: an IPv6 address as its first 64 bits, because a phone changes the rest about daily,
- * anything else as it is. IPv6 comes as the server writes it, eight groups.
+ * anything else as it is. So is a link-local one (fe80::/10): it stays the same on a device, and all of them share those
+ * bits. IPv6 comes as the server writes it, eight groups.
  */
 function networkOf(address) {
 	const text = String(address);
 	const groups = text.split(":");
+	if (/^fe[89ab][0-9a-f]$/i.test(groups[0])) return text;
 	return groups.length === 8 ? `${groups.slice(0, 4).join(":")}::/64` : text;
 }
 

@@ -57,6 +57,16 @@ describe("what an acknowledgement of many addresses covers", () => {
 		expect(given.covers).toEqual([A, B]);
 	});
 
+	it("row 4: a link-local address is covered whole: a second one is new", () => {
+		const [first, second] = ["fe80:0:0:0:0:0:0:1", "febf:0:0:0:0:0:0:2"];
+		const beside = "fe80:0:0:0:0:0:0:2";
+		const given = take([first]);
+		expect([counted([first], given), added([first], given)]).toEqual([true, []]);
+		expect([counted([first, beside], given), added([first, beside], given)]).toEqual([false, [beside]]);
+		expect(added([first, second], given)).toEqual([second]);
+		expect(given.covers).toEqual([first]);
+	});
+
 	it("row 5: one that joins and leaves for good: it counts again, and nothing was changed", () => {
 		const given = take([A, B]);
 		const made = structuredClone(given);
