@@ -74,6 +74,7 @@
 			follows: "Follows from: {cause}",
 			acknowledged: "“{reason}”, until {at}",
 			outgrown: "Somebody knew about this before it got worse: “{reason}”",
+			added: "Somebody knew about this before {shown}{more, plural, =0 {} other { and # more}} {count, plural, one {was} other {were}} added: “{reason}”",
 			unsaved: "Digby hasn't saved this yet. The button comes once it has.",
 			administrator: "An administrator can mark this as sorted out.",
 			refused: "Not saved: {message}",
