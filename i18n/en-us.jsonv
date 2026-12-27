@@ -24,7 +24,8 @@
 		"close-ask": "Is the update sorted out? Then this goes to \"Over\". It can't be undone.",
 		form: {
 			title: "I know about this",
-			intro: "It stays in the list, but no longer counts as open until the day you choose. If it gets worse, it comes back at once.",
+			intro: "It stays in the list, but no longer counts as open until the day you choose. If it gets worse, or goes away and comes back, it counts as open again.",
+			"intro-outlives": "It stays in the list, but no longer counts as open until the day you choose, also if it goes away for a while. If it gets worse, it comes back at once.",
 			"intro-joins": "It also comes back when another device joins.",
 			reason: "Reason",
 			"reason-hint": "For example: “New certificate is ordered.”",

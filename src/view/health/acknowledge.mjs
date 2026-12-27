@@ -18,7 +18,7 @@
  * happened to its finding, and saves nothing for one that is over or that the page can't see any more.
  */
 
-import { acknowledgement, REASON_LENGTH } from "../../lib/acknowledged.mjs";
+import { acknowledgement, outlives, REASON_LENGTH } from "../../lib/acknowledged.mjs";
 import { joined, meanwhile } from "../../lib/meanwhile.mjs";
 import { days, endOf } from "../../lib/until.mjs";
 import { named } from "../../lib/wording.mjs";
@@ -54,7 +54,8 @@ export function open({ ui, t, time, describe, find, ask, send }) {
 	const body = element("div");
 	const subject = element("p");
 	const intro = element("p");
-	intro.textContent = shown ? `${t("form.intro")} ${t("form.intro-joins")}` : t("form.intro");
+	const first = outlives(opened.code) ? t("form.intro-outlives") : t("form.intro");
+	intro.textContent = shown ? `${first} ${t("form.intro-joins")}` : first;
 	body.append(subject, intro);
 
 	const notes = Object.fromEntries(

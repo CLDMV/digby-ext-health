@@ -29,6 +29,7 @@ const isDate = (value) => readDate(value) !== null;
 
 /**
  * The fields a round writes. `acknowledged` and `closed` are not among them, so a round can never undo what a person did.
+ * The one exception is the keeper's, when it creates a record: see `inherited`.
  * `part`, `seen`, `below` and `unchecked` are not stored either: their absence is how `track` knows it is a restart.
  */
 export function toFields(occurrence) {

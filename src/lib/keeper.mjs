@@ -21,6 +21,7 @@
  * once `saved` says so; until then the next round makes them up, also when nothing has changed.
  */
 
+import { inherited, outlives } from "./acknowledged.mjs";
 import { appFindings } from "./app.mjs";
 import { causeOf } from "./cause.mjs";
 import { pressing, readDate } from "./entry.mjs";
@@ -167,11 +168,23 @@ export function createKeeper({ reader, reports, store, announce, saved, id, now,
 		for (let from = 0; from < waiting.length && !stopped; from += BATCH) {
 			const chunk = waiting.slice(from, from + BATCH);
 			const items = [];
+			/** The stored rows, read at most once, for a new one that may take over an acknowledgement. */
+			let rows = null;
 			for (const [key, occurrence] of chunk) {
 				const row = await store.get(key);
 				// A removed record can't be written any more.
-				if (row?.deletedAt) pending.delete(key);
-				else items.push({ op: row ? "update" : "create", id: key, fields: toFields(occurrence) });
+				if (row?.deletedAt) {
+					pending.delete(key);
+					continue;
+				}
+				const fields = toFields(occurrence);
+				// Only with the create: a later write could undo what a person did since.
+				if (!row && outlives(occurrence.code)) {
+					rows ??= await store.all();
+					const given = inherited(occurrence, rows, now());
+					if (given) fields.acknowledged = given;
+				}
+				items.push({ op: row ? "update" : "create", id: key, fields });
 			}
 			if (stopped || items.length === 0) continue;
 			await store.write(items);

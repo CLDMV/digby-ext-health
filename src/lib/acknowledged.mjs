@@ -14,16 +14,22 @@
  */
 
 /*
- * Is an acknowledgement allowed, what does it cover, and does it count now.
+ * Is an acknowledgement allowed, what does it cover, does it count now, and does a new finding start with one.
  */
 
-import { rank, readDate } from "./entry.mjs";
+import { nameOf, rank, readDate } from "./entry.mjs";
+import { fromRow } from "./stored.mjs";
 
 export const REASON_LENGTH = 500;
 export const LONGEST = 30 * 24 * 60 * 60_000;
 /** The most addresses a request may name, and the most characters of one. */
 const SHOWN_MOST = 500;
 const SHOWN_LENGTH = 200;
+/** The codes of what can be meant that way, so that it stays known also after it was over and came back. */
+const OUTLIVES = Object.freeze(["server.stranger"]);
+
+/** Whether an acknowledgement of this code is taken over by the next occurrence. */
+export const outlives = (code) => OUTLIVES.includes(code);
 
 /**
  * What an address is covered as: an IPv6 address as its first 64 bits, because a phone changes the rest about daily,
@@ -100,3 +106,33 @@ export const outgrown = (finding, now) => lasting(finding.acknowledged, now) && 
 /** The addresses of a finding from `health.list` that joined since an acknowledgement that hasn't run out. */
 export const newcomers = (finding, now) =>
 	lasting(finding.acknowledged, now) ? uncovered(finding.values?.addresses, finding.acknowledged.covers) : [];
+
+/** When a stored occurrence was over; one that isn't over yet is later than any that is. */
+const overAt = (occurrence) => (occurrence.ended === null ? Infinity : readDate(occurrence.ended));
+
+/** The later of two stored rows: the one that was over later, then the one that began later. */
+function later(a, b) {
+	const [first, second] = [overAt(a.occurrence), overAt(b.occurrence)];
+	if (first !== second) return second > first ? b : a;
+	return readDate(b.occurrence.since) > readDate(a.occurrence.since) ? b : a;
+}
+
+/**
+ * The acknowledgement a new occurrence starts with, or null. It is that of the latest stored occurrence with the same
+ * code and subject, whole, if it hasn't run out; older ones don't count, so taking it back ends it. Whether it counts is
+ * `acknowledged`'s answer, as for any other.
+ * @param {{ id: string, code: string, subject: string }} occurrence - the new one
+ * @param {object[]} rows - the stored rows
+ * @param {number} now - milliseconds
+ */
+export function inherited(occurrence, rows, now) {
+	if (!outlives(occurrence.code)) return null;
+	const name = nameOf(occurrence.code, occurrence.subject);
+	let latest = null;
+	for (const row of rows) {
+		const read = fromRow(row);
+		if (!read || read.occurrence.id === occurrence.id || nameOf(read.occurrence.code, read.occurrence.subject) !== name) continue;
+		latest = latest ? later(latest, read) : read;
+	}
+	return lasting(latest?.acknowledged, now) ? latest.acknowledged : null;
+}
