@@ -13,7 +13,7 @@
  *
  */
 
-/* Many strangers over many rounds (digby#170, rows 2 to 6). The keeper, the reader and `track` are the real ones. */
+/* Many strangers over many rounds (digby#170, rows 2 to 6 and 12). The keeper, the reader and `track` are the real ones. */
 
 import { describe, expect, it } from "vitest";
 import { createKeeper } from "../src/lib/keeper.mjs";
@@ -121,5 +121,12 @@ describe("the keeper with strangers", () => {
 			await h.round(index % 2 ? says.reverse() : says, MINUTE);
 		}
 		expect([h.told, h.writes]).toEqual([[], 1]);
+	});
+
+	it("row 12: a third joins two: the open pages are told, and nothing is written", async () => {
+		const h = harness();
+		await h.round(at(1, 2));
+		await h.round(at(1, 2, 3));
+		expect([h.told, h.writes, h.open().map((one) => one.values.count)]).toEqual([[["id-1"]], 1, [3]]);
 	});
 });
