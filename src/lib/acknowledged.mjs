@@ -14,29 +14,50 @@
  */
 
 /*
- * Is an acknowledgement allowed, and does it count now.
+ * Is an acknowledgement allowed, what does it cover, and does it count now.
  */
 
 import { rank, readDate } from "./entry.mjs";
 
 export const REASON_LENGTH = 500;
 export const LONGEST = 30 * 24 * 60 * 60_000;
+/** The most addresses a request may name, and the most characters of one. */
+const SHOWN_MOST = 500;
+const SHOWN_LENGTH = 200;
+
+/**
+ * What an address is covered as: an IPv6 address as its first 64 bits, because a phone changes the rest about daily,
+ * anything else as it is. IPv6 comes as the server writes it, eight groups.
+ */
+function networkOf(address) {
+	const text = String(address);
+	const groups = text.split(":");
+	return groups.length === 8 ? `${groups.slice(0, 4).join(":")}::/64` : text;
+}
+
+const isShown = (list) => Array.isArray(list) && list.length <= SHOWN_MOST && list.every((item) => typeof item === "string" && item.length <= SHOWN_LENGTH);
 
 /**
  * What to store for a request: the acknowledgement, null to take it back (`until: null`), or `{ refused }` with the
  * name of the field that is wrong.
- * @param {{ reason?: unknown, until?: unknown, weight?: unknown }} request - `weight` is how serious the person saw it.
- *   Only the lower of the two is acknowledged: nobody knows about what they weren't told. Without it, what counts now
- * @param {{ now: number, weight: string, by: string|null }} context - `weight` is what counts now
+ * @param {{ reason?: unknown, until?: unknown, weight?: unknown, addresses?: unknown }} request - `weight` is how serious
+ *   the person saw it. Only the lower of the two is acknowledged: nobody knows about what they weren't told. Without it,
+ *   what counts now. `addresses` are those the person was shown; without them, those of the finding
+ * @param {{ now: number, weight: string, by: string|null, addresses?: unknown }} context - `weight` is what counts now,
+ *   `addresses` those of the finding. Only a finding that has them gets `covers`
  */
-export function acknowledgement({ reason, until, weight: told }, { now, weight, by }) {
+export function acknowledgement({ reason, until, weight: told, addresses: shown }, { now, weight, by, addresses }) {
 	if (until === null) return null;
 	if (told !== undefined && rank(told) < rank("note")) return { refused: "weight" };
 	const time = readDate(until);
 	if (time === null || time <= now || time - now > LONGEST) return { refused: "until" };
 	const text = typeof reason === "string" ? reason.trim() : "";
 	if (text === "" || text.length > REASON_LENGTH) return { refused: "reason" };
-	return { reason: text, until, by, weight: told !== undefined && rank(told) < rank(weight) ? told : weight };
+	const made = { reason: text, until, by, weight: told !== undefined && rank(told) < rank(weight) ? told : weight };
+	if (!Array.isArray(addresses)) return made;
+	if (shown !== undefined && !isShown(shown)) return { refused: "addresses" };
+	made.covers = [...new Set((shown ?? addresses).map(networkOf))].sort();
+	return made;
 }
 
 /** Whether there is an acknowledgement that hasn't run out. */
@@ -45,14 +66,30 @@ function lasting(given, now) {
 	return until !== null && until > now;
 }
 
-/** Whether a finding's acknowledgement counts: it hasn't run out, and the finding hasn't become worse than it was. */
+const worse = (weight, given) => rank(weight) > rank(given.weight);
+
+/** The addresses of a finding that its acknowledgement doesn't cover; none for a finding without addresses. */
+function uncovered({ values, acknowledged: given }) {
+	if (!Array.isArray(values?.addresses)) return [];
+	const covered = new Set(given?.covers);
+	return values.addresses.filter((address) => !covered.has(networkOf(address)));
+}
+
+/**
+ * Whether a finding's acknowledgement counts: it hasn't run out, the finding hasn't become worse than it was, and every
+ * address is covered.
+ */
 export function acknowledged(finding, now) {
 	const given = finding.acknowledged;
-	return lasting(given, now) && rank(finding.held.weight) <= rank(given.weight);
+	return lasting(given, now) && !worse(finding.held.weight, given) && uncovered(finding).length === 0;
 }
 
 /** The same for a finding as `health.list` gives it, at the time `now` of whoever asks. */
-export const counts = (finding, now) => acknowledged({ held: { weight: finding.weight }, acknowledged: finding.acknowledged }, now);
+export const counts = (finding, now) =>
+	acknowledged({ held: { weight: finding.weight }, values: finding.values, acknowledged: finding.acknowledged }, now);
 
-/** Whether a finding from `health.list` has an acknowledgement that only doesn't count because it is worse now. */
-export const outgrown = (finding, now) => lasting(finding.acknowledged, now) && !counts(finding, now);
+/** Whether a finding from `health.list` has an acknowledgement that hasn't run out and it is worse than that now. */
+export const outgrown = (finding, now) => lasting(finding.acknowledged, now) && worse(finding.weight, finding.acknowledged);
+
+/** The addresses of a finding from `health.list` that joined since an acknowledgement that hasn't run out. */
+export const newcomers = (finding, now) => (lasting(finding.acknowledged, now) ? uncovered(finding) : []);

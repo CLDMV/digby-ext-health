@@ -25,6 +25,9 @@ const GATHERED = Object.freeze({ "server.stranger": "strangers" });
 /** The most addresses the texts name. */
 const SHOWN = 10;
 
+/** A list of addresses as a text names it: the first ones, and how many are left out. */
+export const abridged = (addresses) => ({ shown: addresses.slice(0, SHOWN), more: Math.max(0, addresses.length - SHOWN) });
+
 const heavier = (a, b) => (rank(b.weight) > rank(a.weight) ? b : a);
 const earlier = (a, b) => (readDate(b.since) < readDate(a.since) ? b : a);
 
@@ -39,7 +42,7 @@ function together(code, subject, members) {
 		subject,
 		weight: members.reduce(heavier).weight,
 		since: members.reduce(earlier).since,
-		values: { count, addresses, shown: addresses.slice(0, SHOWN), more: Math.max(0, count - SHOWN) }
+		values: { count, addresses, ...abridged(addresses) }
 	};
 	if (alone) finding.values.address = addresses[0];
 	const reason = alone ? first.reason : "several";

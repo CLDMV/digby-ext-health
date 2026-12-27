@@ -23,8 +23,8 @@ const WHERE = "health-finding.acknowledge";
 
 /**
  * @param {object} finding - the stored record
- * @param {{ reason?: string, until?: string|null, weight?: string }} args - `until: null` takes it back; `weight` is how
- *   serious the finding was when the person saw it
+ * @param {{ reason?: string, until?: string|null, weight?: string, addresses?: string[] }} args - `until: null` takes it
+ *   back; `weight` is how serious the finding was when the person saw it, `addresses` those it showed then
  */
 export async function acknowledge(finding, args) {
 	// Both rights: rummage answers an intent with the whole record.
@@ -33,7 +33,7 @@ export async function acknowledge(finding, args) {
 	if (finding.ended !== null) throw self.host.errors.answer("invalid-transition", "this finding is over");
 	if (closes(finding) && args.until !== null) throw self.host.errors.answer("invalid-transition", "a deployment problem is closed by an administrator, not acknowledged");
 	const by = self.host.caller()?.sub ?? null;
-	const made = acknowledgement(args, { now: Date.now(), weight: finding.held.weight, by });
+	const made = acknowledgement(args, { now: Date.now(), weight: finding.held.weight, by, addresses: finding.values?.addresses });
 	if (made?.refused) throw self.host.errors.answer("invalid-field", `this '${made.refused}' can't be used`, { field: made.refused });
 	await self.host.records.apply({ recordType: "health-finding", op: "update", id: finding.id, fields: { acknowledged: made } });
 }

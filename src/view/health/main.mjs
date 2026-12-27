@@ -20,8 +20,9 @@
  */
 
 import { self } from "@cldmv/rummage/runtime";
-import { outgrown } from "../../lib/acknowledged.mjs";
+import { newcomers, outgrown } from "../../lib/acknowledged.mjs";
 import { createAlarm, pause } from "../../lib/alarm.mjs";
+import { abridged } from "../../lib/gathered.mjs";
 import { goneSince } from "../../lib/gone.mjs";
 import { grouped } from "../../lib/grouped.mjs";
 import { answered, broke, copied, failed, landed, source } from "../../lib/source.mjs";
@@ -57,6 +58,13 @@ export function render(host, ctx, mount, changes) {
 	const clock = new Intl.DateTimeFormat(i18n.locale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 	const time = (iso) => clock.format(new Date(iso));
 	const said = (finding) => wording(finding, (key, params) => i18n.t(key, params));
+	/** That somebody knew about a finding before these addresses joined it; null if none did. */
+	function joined(finding) {
+		const added = newcomers(finding, Date.now());
+		if (added.length === 0) return null;
+		const { shown, more } = abridged(added);
+		return t("row.added", { count: added.length, shown: shown.join(", "), more, reason: finding.acknowledged.reason });
+	}
 
 	const sources = { checks: source({ always: true }), findings: source() };
 	let asks = 0;
@@ -149,7 +157,8 @@ export function render(host, ctx, mount, changes) {
 					finding.unchecked && t("row.unchecked", { at: time(finding.unchecked) }),
 					cause && t("row.follows", { cause: said(cause).page }),
 					acknowledgement && t("row.acknowledged", { reason: acknowledgement.reason, at: time(acknowledgement.until) }),
-					outgrown(finding, Date.now()) && t("row.outgrown", { reason: finding.acknowledged.reason })
+					outgrown(finding, Date.now()) && t("row.outgrown", { reason: finding.acknowledged.reason }),
+					joined(finding)
 				];
 				return [...texts.filter(Boolean).map(line), ...notSaved, ...actions(entry)];
 			}

@@ -102,7 +102,7 @@ export function listed(filter, { rows, memory, now, rights }) {
 			unchecked,
 			cause: causeOf(occurrence, open)?.id ?? null,
 			acknowledged: given,
-			counts: acknowledged({ held, acknowledged: given }, now),
+			counts: acknowledged({ held, values, acknowledged: given }, now),
 			may: may({ finding: { code, ended }, stored: rowVersion !== undefined, rights })
 		};
 	});

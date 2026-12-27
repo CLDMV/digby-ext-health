@@ -39,11 +39,13 @@ function write(node, text) {
  * @param {(finding: object) => string} page.describe - the finding in words
  * @param {() => object|undefined} page.find - the finding as the page has it now
  * @param {(text: string) => Promise<boolean>} page.ask - a question to answer before saving
- * @param {(id: string, args: { reason: string, until: string, weight: string }) => Promise<unknown>} page.send
+ * @param {(id: string, args: { reason: string, until: string, weight: string, addresses?: string[] }) => Promise<unknown>} page.send
  * @returns {{ update: () => void, close: () => void }} `update` after the page has changed
  */
 export function open({ ui, t, time, describe, find, ask, send }) {
 	const opened = find();
+	/** The addresses the person is shown: whoever joins while the form is open isn't covered. */
+	const shown = opened.values?.addresses && [...opened.values.addresses];
 	const range = days(Date.now());
 	/** The weight the person knows of: the one they opened the form for, or said yes to since. */
 	let known = opened.weight;
@@ -124,6 +126,7 @@ export function open({ ui, t, time, describe, find, ask, send }) {
 		}
 		// `until` is never null: that would take an acknowledgement back. `weight`: a change made offline arrives later.
 		const request = { reason: reason.value, until: until.value ? new Date(endOf(until.value)).toISOString() : "", weight: finding.weight };
+		if (shown) request.addresses = shown;
 		const { refused } = acknowledgement(request, { now: Date.now(), weight: finding.weight, by: null });
 		if (refused) {
 			refuse(refused);
