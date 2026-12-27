@@ -17,8 +17,8 @@
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buttonsOf, form, press, save, sent, type } from "./helpers/actions.mjs";
-import { lines, lineText, openPage, rowsOf, section, when } from "./helpers/page.mjs";
-import { ANN, finding, NOW } from "./helpers/parts.mjs";
+import { lines, lineText, openPage, rowsOf, when } from "./helpers/page.mjs";
+import { ANN, finding, MINUTE, NOW } from "./helpers/parts.mjs";
 
 const strangers = (count) =>
 	Array.from({ length: count }, (_, index) => {
@@ -58,11 +58,12 @@ describe("the page with many strangers", () => {
 		await when(page, () => rowsOf(page, "acknowledged").length === 1 && rowsOf(page, "open").length === 0);
 	});
 
-	it("row 10: a thirteenth joins, and it is still acknowledged", async () => {
-		await h.report(strangers(13));
+	it("row 10: a thirteenth joins: it is open again, and the row names the new one", async () => {
+		await h.report(strangers(13), MINUTE);
 		await h.calm();
 		const listed = (await h.t.as(ANN).invoke("health.list")).filter((one) => one.ended === null);
 		expect(listed.map((one) => [one.subject, one.values.count, one.acknowledged?.reason])).toEqual([["strangers", 13, "These are left out on purpose."]]);
-		expect([rowsOf(page, "open").length, rowsOf(page, "acknowledged").length, section(page, "open").hidden]).toEqual([0, 1, true]);
+		await when(page, () => rowsOf(page, "open").length === 1 && rowsOf(page, "acknowledged").length === 0);
+		expect(rowsOf(page, "open")[0].textContent).toContain("Somebody knew about this before 10.0.10.22 was added: “These are left out on purpose.”");
 	});
 });
