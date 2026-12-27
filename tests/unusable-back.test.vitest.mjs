@@ -52,6 +52,18 @@ describe("an unusable entry after quiet", () => {
 		expect(one(run.step(2, [unusable()])).seen).toEqual({ weight: "note", since: iso(1) });
 	});
 
+	it("row 5: read as lower just before it went quiet: what still counts is what it comes back at", () => {
+		const run = follow();
+		run.step(0, [read("server", [finding()])]);
+		run.step(1, [read("server", [finding({ weight: "note" })])]);
+		run.step(2, [read("server")]);
+		const back = one(run.step(3, [unusable()]));
+		expect([back.seen, back.held]).toEqual([
+			{ weight: "outage", since: iso(3) },
+			{ weight: "outage", since: iso(0) }
+		]);
+	});
+
 	it("row 4: the strangers, all gone and then only unusable ones", () => {
 		const run = follow();
 		const stranger = finding({ code: "server.stranger", subject: "10.0.10.9", reason: "outside" });
