@@ -69,7 +69,7 @@ describe("what an acknowledgement of many addresses covers", () => {
 		const old = { reason: "known", until: UNTIL, by: null, weight: "risk" };
 		expect([counted([A], old), added([A], old)]).toEqual([false, [A]]);
 		for (const values of [null, { n: 1 }]) expect(ack.counts({ weight: "risk", values, acknowledged: old }, NOW)).toBe(true);
-		expect(take([A], undefined), "a finding without addresses takes none").not.toHaveProperty("covers");
+		expect(take([A], null), "a finding without addresses takes none").not.toHaveProperty("covers");
 		expect(take([A], [A]).covers).toEqual([A]);
 	});
 
