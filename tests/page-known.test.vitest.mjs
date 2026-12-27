@@ -55,7 +55,7 @@ describe("the form's introduction", () => {
 			finding("server.listener", "a.example.com")
 		]);
 		expect(await introduction((row) => !isListener(row))).toBe(
-			"It stays in the list, but no longer counts as open until the day you choose, also if it goes away for a while. If it gets worse, it comes back at once. It also comes back when another device joins."
+			"It stays in the list, but no longer counts as open until the day you choose, also if it goes away for a while. If it gets worse, it comes back at once. It also comes back when a device with another address joins. Over IPv6, a new device in a network that is already known isn't noticed."
 		);
 		expect(await introduction(isListener)).toBe(
 			"It stays in the list, but no longer counts as open until the day you choose. If it gets worse, or goes away and comes back, it counts as open again."

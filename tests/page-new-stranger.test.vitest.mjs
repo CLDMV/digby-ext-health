@@ -79,7 +79,7 @@ describe("a new device after an acknowledgement", () => {
 		page = await h.r.render("health.main");
 		await h.calm();
 		await startForm();
-		expect(form().textContent).toContain("It also comes back when another device joins.");
+		expect(form().textContent).toContain("It also comes back when a device with another address joins. Over IPv6, a new device in a network that is already known isn't noticed.");
 		expect(happened()).toEqual([]);
 		await report([10, 11, 12]);
 		expect(await read(), "the page has the third before Save").toBe(3);

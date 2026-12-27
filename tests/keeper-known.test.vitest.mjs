@@ -14,7 +14,7 @@
  */
 
 /*
- * Strangers who go away and come back stay known (digby#169, rows 1, 6 to 10 and 12). The keeper, the reader and `track`
+ * Strangers who go away and come back stay known (digby#169, rows 1, 6 to 10, 12 and 16). The keeper, the reader and `track`
  * are the real ones; row 10 has the real store too.
  */
 
@@ -47,7 +47,7 @@ const listener = (subject) => ({ code: "server.listener", subject, weight: "risk
 
 /** A store and a clock of the test's, and a `server` that answers what the test says. */
 function harness() {
-	const h = { time: START, ids: 0, db: new Map(), says: [], alls: 0, batches: [], refuse: false, unsaved: false };
+	const h = { time: START, ids: 0, db: new Map(), says: [], alls: 0, batches: [], refuse: false, unsaved: false, failAll: false };
 	const make = () =>
 		createKeeper({
 			reader: createReader({
@@ -59,6 +59,7 @@ function harness() {
 			reports: createReports({ raised: () => [], degraded: () => null }),
 			store: {
 				all: async () => {
+					if (h.failAll) throw new Error("no");
 					h.alls++;
 					return [...h.db.values()].map((row) => structuredClone(row));
 				},
@@ -175,6 +176,17 @@ describe("strangers that come back", () => {
 		await h.round(at(1));
 		expect(h.shown("id-2").counts).toBe(true);
 		expect(h.db.get("id-2").acknowledged).toEqual(made);
+	});
+
+	it("row 16: the stored rows can't be read: nothing is written and it shows as open, and the next round makes up for it", async () => {
+		const { h, made } = await known(1);
+		h.failAll = true;
+		await h.round([...at(1), listener("a.example.com")], 3 * DAY);
+		const { id } = h.open().find((one) => one.code === "server.stranger");
+		expect([h.db.size, h.shown(id).counts]).toEqual([1, false]);
+		h.failAll = false;
+		await h.round([...at(1), listener("a.example.com")]);
+		expect([h.db.size, h.db.get(id).acknowledged, h.shown(id).counts]).toEqual([3, made, true]);
 	});
 });
 

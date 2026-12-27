@@ -13,7 +13,7 @@
  *
  */
 
-/* Which acknowledgement a new occurrence starts with (digby#169, rows 2 to 5, 13 and 14). */
+/* Which acknowledgement a new occurrence starts with (digby#169, rows 2 to 5 and 13 to 15). */
 
 import { describe, expect, it } from "vitest";
 import * as ack from "../src/lib/acknowledged.mjs";
@@ -85,5 +85,13 @@ describe("what a new occurrence starts with", () => {
 		expect(both(row("one", first), row("two", second, { ended: null, since: ago(9) })), "not over").toEqual(["second", "second"]);
 		expect(both(row("one", first, { since: ago(9) }), row("new", second, { ended: null })), "itself").toEqual(["first", "first"]);
 		expect(both(row("one", first, { since: ago(9) }), row("two", second, { subject: "others" })), "another").toEqual(["first", "first"]);
+	});
+
+	it("row 15: when an earlier one can't be used, nothing is taken over; one of another finding doesn't matter", () => {
+		const older = row("one", given(), { since: ago(9), ended: ago(8) });
+		const unusable = (more) => row("two", null, { held: { weight: "nonsense", since: ago(2) }, ...more });
+		expect(inherited(fresh(), [older, unusable()])).toBe(null);
+		expect(inherited(fresh(), [unusable(), older])).toBe(null);
+		expect(inherited(fresh(), [older, unusable({ subject: "others" })])).toEqual(given());
 	});
 });

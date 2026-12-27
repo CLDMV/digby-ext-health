@@ -120,7 +120,7 @@ function later(a, b) {
 /**
  * The acknowledgement a new occurrence starts with, or null. It is that of the latest stored occurrence with the same
  * code and subject, whole, if it hasn't run out; older ones don't count, so taking it back ends it. Whether it counts is
- * `acknowledged`'s answer, as for any other.
+ * `acknowledged`'s answer, as for any other. While one of that code and subject can't be used, nothing is taken over.
  * @param {{ id: string, code: string, subject: string }} occurrence - the new one
  * @param {object[]} rows - the stored rows
  * @param {number} now - milliseconds
@@ -130,8 +130,10 @@ export function inherited(occurrence, rows, now) {
 	const name = nameOf(occurrence.code, occurrence.subject);
 	let latest = null;
 	for (const row of rows) {
+		if (row.id === occurrence.id || nameOf(row.code, row.subject) !== name) continue;
 		const read = fromRow(row);
-		if (!read || read.occurrence.id === occurrence.id || nameOf(read.occurrence.code, read.occurrence.subject) !== name) continue;
+		// Nobody can tell whether it is the latest, or whether it was taken back there.
+		if (!read) return null;
 		latest = latest ? later(latest, read) : read;
 	}
 	return lasting(latest?.acknowledged, now) ? latest.acknowledged : null;

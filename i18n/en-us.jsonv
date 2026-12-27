@@ -26,7 +26,7 @@
 			title: "I know about this",
 			intro: "It stays in the list, but no longer counts as open until the day you choose. If it gets worse, or goes away and comes back, it counts as open again.",
 			"intro-outlives": "It stays in the list, but no longer counts as open until the day you choose, also if it goes away for a while. If it gets worse, it comes back at once.",
-			"intro-joins": "It also comes back when another device joins.",
+			"intro-joins": "It also comes back when a device with another address joins. Over IPv6, a new device in a network that is already known isn't noticed.",
 			reason: "Reason",
 			"reason-hint": "For example: “New certificate is ordered.”",
 			until: "Until the end of",
