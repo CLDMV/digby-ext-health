@@ -37,6 +37,16 @@ function networkOf(address) {
 	return groups.length === 8 ? `${groups.slice(0, 4).join(":")}::/64` : text;
 }
 
+/** What a list of addresses covers: each network once. */
+export const networks = (addresses) => [...new Set(addresses.map(networkOf))].sort();
+
+/** The addresses that none of `covers` takes in; none if there are no addresses. */
+export function uncovered(addresses, covers) {
+	if (!Array.isArray(addresses)) return [];
+	const covered = new Set(covers);
+	return addresses.filter((address) => !covered.has(networkOf(address)));
+}
+
 const isShown = (list) => Array.isArray(list) && list.length <= SHOWN_MOST && list.every((item) => typeof item === "string" && item.length <= SHOWN_LENGTH);
 
 /**
@@ -58,7 +68,7 @@ export function acknowledgement({ reason, until, weight: told, addresses: shown 
 	const made = { reason: text, until, by, weight: told !== undefined && rank(told) < rank(weight) ? told : weight };
 	if (!Array.isArray(addresses)) return made;
 	if (shown !== undefined && !isShown(shown)) return { refused: "addresses" };
-	made.covers = [...new Set((shown ?? addresses).map(networkOf))].sort();
+	made.covers = networks(shown ?? addresses);
 	return made;
 }
 
@@ -71,20 +81,13 @@ function lasting(given, now) {
 /** Whether a weight is more than an acknowledgement was given for. */
 export const worse = (weight, given) => rank(weight) > rank(given.weight);
 
-/** The addresses of a finding that its acknowledgement doesn't cover; none for a finding without addresses. */
-function uncovered({ values, acknowledged: given }) {
-	if (!Array.isArray(values?.addresses)) return [];
-	const covered = new Set(given?.covers);
-	return values.addresses.filter((address) => !covered.has(networkOf(address)));
-}
-
 /**
  * Whether a finding's acknowledgement counts: it hasn't run out, the finding hasn't become worse than it was, and every
  * address is covered.
  */
 export function acknowledged(finding, now) {
 	const given = finding.acknowledged;
-	return lasting(given, now) && !worse(finding.held.weight, given) && uncovered(finding).length === 0;
+	return lasting(given, now) && !worse(finding.held.weight, given) && uncovered(finding.values?.addresses, given.covers).length === 0;
 }
 
 /** The same for a finding as `health.list` gives it, at the time `now` of whoever asks. */
@@ -95,4 +98,5 @@ export const counts = (finding, now) =>
 export const outgrown = (finding, now) => lasting(finding.acknowledged, now) && worse(finding.weight, finding.acknowledged);
 
 /** The addresses of a finding from `health.list` that joined since an acknowledgement that hasn't run out. */
-export const newcomers = (finding, now) => (lasting(finding.acknowledged, now) ? uncovered(finding) : []);
+export const newcomers = (finding, now) =>
+	lasting(finding.acknowledged, now) ? uncovered(finding.values?.addresses, finding.acknowledged.covers) : [];

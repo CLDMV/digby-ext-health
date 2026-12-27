@@ -16,7 +16,7 @@
 /* A device that joins after "I know about this" shows on the page as new (digby#170, part B). The rows go on from one another. */
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { form, press, save, sent, type, writes } from "./helpers/actions.mjs";
+import { form, happened, press, save, sent, type, writes } from "./helpers/actions.mjs";
 import { openPage, rowsOf, when } from "./helpers/page.mjs";
 import { ANN, finding, MINUTE, NOW, rows } from "./helpers/parts.mjs";
 
@@ -79,8 +79,12 @@ describe("a new device after an acknowledgement", () => {
 		page = await h.r.render("health.main");
 		await h.calm();
 		await startForm();
+		expect(form().textContent).toContain("It also comes back when another device joins.");
+		expect(happened()).toEqual([]);
 		await report([10, 11, 12]);
 		expect(await read(), "the page has the third before Save").toBe(3);
+		await when(document.body, () => happened().includes("joined"));
+		expect(form().textContent).toContain(`${address(12)} joined since you opened this and won't be covered. To include it, close this and open it again.`);
 		await saveForm();
 		expect(writes(h).at(-1).args.addresses).toEqual([address(10), address(11)]);
 		expect(stored().data.acknowledged.covers).toEqual([address(10), address(11)]);
@@ -119,14 +123,24 @@ describe("a new device after an acknowledgement", () => {
 		expect(stored().data.acknowledged.covers).toEqual([10, 11, 12].map(address));
 	});
 
-	it("row 13: without the addresses those of the stored finding count, and a wrong shape is refused", { timeout: 20_000 }, async () => {
+	it("row 13: without the addresses those the list shows count, not the older ones stored; a wrong shape is refused", { timeout: 20_000 }, async () => {
 		await report([10, 11, 12, 14], "outage");
 		await open(ADDED(address(14)));
 		expect(stored().data.values.addresses, "a new address alone isn't written").toEqual([10, 11, 12].map(address));
 		await expect(apply({ addresses: address(14) })).rejects.toMatchObject({ code: "invalid-field" });
 		await apply({});
 		await h.calm();
-		expect(stored().data.acknowledged.covers).toEqual([10, 11, 12].map(address));
-		await open(ADDED(address(14)));
+		expect(stored().data.acknowledged.covers).toEqual([10, 11, 12, 14].map(address));
+		await folded();
+	});
+
+	it("row 14: without the addresses one that has left isn't covered", { timeout: 20_000 }, async () => {
+		await report([10, 14], "outage");
+		expect(stored().data.values.addresses, "the row still has those that left").toEqual([10, 11, 12].map(address));
+		await apply({});
+		await h.calm();
+		expect(stored().data.acknowledged.covers).toEqual([10, 14].map(address));
+		await report([10, 11, 14], "outage");
+		await open(ADDED(address(11)));
 	});
 });

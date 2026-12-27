@@ -25,6 +25,7 @@
 		form: {
 			title: "I know about this",
 			intro: "It stays in the list, but no longer counts as open until the day you choose. If it gets worse, it comes back at once.",
+			"intro-joins": "It also comes back when another device joins.",
 			reason: "Reason",
 			"reason-hint": "For example: “New certificate is ordered.”",
 			until: "Until the end of",
@@ -37,6 +38,7 @@
 			worse: "It has got worse since you opened this. It says now: “{weight}”.",
 			"worse-ask": "This has got worse since you opened it. It says now: “{weight}”. Should it still count as known?",
 			"worse-yes": "Yes, I know",
+			joined: "{shown}{more, plural, =0 {} other { and # more}} joined since you opened this and won't be covered. To include {count, plural, one {it} other {them}}, close this and open it again.",
 			taken: "It has been marked as known in the meantime: “{reason}”, until {at}. Saving replaces that."
 		},
 		unknown: "Digby reports “{code}” for {subject}. There is no description for it yet.",

@@ -19,10 +19,11 @@
  */
 
 import { acknowledgement, REASON_LENGTH } from "../../lib/acknowledged.mjs";
-import { meanwhile } from "../../lib/meanwhile.mjs";
+import { joined, meanwhile } from "../../lib/meanwhile.mjs";
 import { days, endOf } from "../../lib/until.mjs";
+import { named } from "../../lib/wording.mjs";
 
-const HAPPENED = { lost: "warn", over: "info", worse: "warn", taken: "info" };
+const HAPPENED = { lost: "warn", over: "info", worse: "warn", joined: "info", taken: "info" };
 
 const element = (tag) => document.createElement(tag);
 
@@ -44,16 +45,16 @@ function write(node, text) {
  */
 export function open({ ui, t, time, describe, find, ask, send }) {
 	const opened = find();
-	/** The addresses the person is shown: whoever joins while the form is open isn't covered. */
-	const shown = opened.values?.addresses && [...opened.values.addresses];
 	const range = days(Date.now());
 	/** The weight the person knows of: the one they opened the form for, or said yes to since. */
 	let known = opened.weight;
+	/** The addresses the person is shown: whoever joins while the form is open isn't covered. */
+	const shown = opened.values?.addresses && [...opened.values.addresses];
 
 	const body = element("div");
 	const subject = element("p");
 	const intro = element("p");
-	intro.textContent = t("form.intro");
+	intro.textContent = shown ? `${t("form.intro")} ${t("form.intro-joins")}` : t("form.intro");
 	body.append(subject, intro);
 
 	const notes = Object.fromEntries(
@@ -91,6 +92,14 @@ export function open({ ui, t, time, describe, find, ask, send }) {
 
 	const weight = (finding) => t(`weight.${finding.weight}`);
 
+	function said(key, finding) {
+		if (key === "joined") {
+			const added = joined(opened, finding);
+			return t("form.joined", { count: added.length, ...named(added) });
+		}
+		return t(`form.${key}`, params(key, finding));
+	}
+
 	function params(key, finding) {
 		if (key === "worse") return { weight: weight(finding) };
 		if (key === "taken") return { reason: finding.acknowledged.reason, at: time(finding.acknowledged.until) };
@@ -104,7 +113,7 @@ export function open({ ui, t, time, describe, find, ask, send }) {
 		for (const [key, { box, notice }] of Object.entries(notes)) {
 			box.hidden = !happened.includes(key);
 			if (box.hidden) continue;
-			const text = t(`form.${key}`, params(key, current));
+			const text = said(key, current);
 			if (notice.textContent !== text) notice.setText(text);
 		}
 	}

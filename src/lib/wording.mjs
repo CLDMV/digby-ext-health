@@ -19,10 +19,17 @@
  * extension of their own behind them: their texts are this package's, under `health.finding.<code>`.
  */
 
+import { abridged } from "./gathered.mjs";
 import { partNamed, partOf } from "./parts.mjs";
 
 /** How a list reads inside a text. */
 export const inline = (list) => list.join(", ");
+
+/** Addresses as a sentence names them: `shown`, and `more` for how many it leaves out. */
+export function named(addresses) {
+	const { shown, more } = abridged(addresses);
+	return { shown: inline(shown), more };
+}
 
 /**
  * @param {object} finding - as `health.list` gives it

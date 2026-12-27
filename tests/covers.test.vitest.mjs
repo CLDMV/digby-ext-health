@@ -48,6 +48,10 @@ describe("what an acknowledgement of many addresses covers", () => {
 		expect(counted(["2001:db8:0:1:aaaa:bbbb:cccc:dddd", A], given), "another address in the same network").toBe(true);
 		expect(counted(["2001:db8:0:2:0:0:0:5"], given), "another network").toBe(false);
 		expect(counted([B], given), "the IPv4 address beside it").toBe(false);
+		const opened = { weight: "risk", ended: null, acknowledged: null, values: { addresses: ["2001:db8:0:1:0:0:0:5"] } };
+		const now = (address) => meanwhile(opened, { ...opened, values: { addresses: [address] } }, NOW);
+		expect(now("2001:db8:0:1:0:0:0:6"), "the form, another address in the network").toEqual([]);
+		expect(now("2001:db8:0:2:0:0:0:5"), "the form, another network").toEqual(["joined"]);
 	});
 
 	it("row 3: one that leaves and comes back is still covered", () => {

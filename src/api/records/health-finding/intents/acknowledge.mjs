@@ -17,7 +17,9 @@
 
 import { self } from "@cldmv/rummage/runtime";
 import { acknowledgement } from "../../../../lib/acknowledged.mjs";
+import { listed } from "../../../../lib/listed.mjs";
 import { closes } from "../../../../lib/may.mjs";
+import { keeper } from "../../../../lib/state.mjs";
 
 const WHERE = "health-finding.acknowledge";
 
@@ -33,7 +35,10 @@ export async function acknowledge(finding, args) {
 	if (finding.ended !== null) throw self.host.errors.answer("invalid-transition", "this finding is over");
 	if (closes(finding) && args.until !== null) throw self.host.errors.answer("invalid-transition", "a deployment problem is closed by an administrator, not acknowledged");
 	const by = self.host.caller()?.sub ?? null;
-	const made = acknowledgement(args, { now: Date.now(), weight: finding.held.weight, by, addresses: finding.values?.addresses });
+	const now = Date.now();
+	// What `health.list` shows: the row isn't written when only the addresses change.
+	const [shown] = listed({ ids: [finding.id] }, { rows: [finding], memory: keeper()?.now() ?? null, now }).findings;
+	const made = acknowledgement(args, { now, weight: finding.held.weight, by, addresses: shown?.values?.addresses });
 	if (made?.refused) throw self.host.errors.answer("invalid-field", `this '${made.refused}' can't be used`, { field: made.refused });
 	await self.host.records.apply({ recordType: "health-finding", op: "update", id: finding.id, fields: { acknowledged: made } });
 }
